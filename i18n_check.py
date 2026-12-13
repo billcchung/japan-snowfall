@@ -27,8 +27,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 LANGS = ["en", "ja", "zh-Hant"]
 SOURCES = ["i18n.js", "site.js", "template.html", "plan-template.html",
-           "trends-template.html", "map-template.html"]
-PREFIXES = r"(?:idx|plan|trends|map|picker|ctl|shell|nav|lang|c|month|area|country)"
+           "trends-template.html", "map-template.html", "live-template.html"]
+PREFIXES = r"(?:idx|plan|trends|map|live|picker|ctl|shell|nav|lang|c|month|area|country)"
 
 errors, warnings = [], []
 

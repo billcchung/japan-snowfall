@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="live.title">Live — snow depth and new snow at Japanese ski resorts, right now</title>
+<meta name="description" data-i18n-attrs="content:live.desc" content="What each Japanese ski resort's official weather station is reading right now: snow depth, new snow over the last hour, six hours and day, and how today's depth compares with the same date in recent seasons.">
+<meta name="color-scheme" content="dark">
+<meta property="og:title" data-i18n-attrs="content:live.title" content="Live — snow depth and new snow at Japanese ski resorts, right now">
+<meta property="og:description" data-i18n-attrs="content:live.ogdesc" content="Current JMA station readings for every resort, set against the same date in recent seasons.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23080C12'/%3E%3Crect x='5' y='7' width='22' height='4' fill='%231C3D5C'/%3E%3Crect x='5' y='13' width='22' height='4' fill='%234A6FC4'/%3E%3Crect x='5' y='19' width='22' height='4' fill='%23B4348C'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<style>
+:root{--up:#6FA8F0;--down:#E0719F}
+
+/* ---------- status bar ---------- */
+.status{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 22px;
+  font-family:var(--mono);font-size:12px;color:var(--mute)
+}
+.status .dot{width:8px;height:8px;border-radius:50%;background:var(--up);flex:0 0 auto}
+.status.stale .dot,.status.failed .dot{background:var(--down)}
+.status b{color:var(--ice);font-weight:500}
+.status button{
+  margin-left:auto;background:none;border:1px solid var(--edge2);border-radius:2px;
+  padding:5px 10px;cursor:pointer;font-family:var(--mono);font-size:10px;
+  letter-spacing:.11em;text-transform:uppercase;color:var(--dim)
+}
+.status button:hover{color:var(--ice);border-color:var(--s4)}
+.status button:focus-visible{outline:2px solid var(--s3);outline-offset:2px}
+
+/* ---------- controls ---------- */
+.controls{display:flex;flex-wrap:wrap;gap:16px 26px;align-items:baseline;margin:0 0 14px}
+.controls label{
+  font-family:var(--mono);font-size:10px;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--dim)
+}
+.controls select{
+  font-family:var(--mono);font-size:13px;letter-spacing:.02em;text-transform:none;
+  background:var(--void);color:var(--ice);border:1px solid var(--edge2);
+  padding:6px 8px;margin-left:5px;border-radius:2px;cursor:pointer
+}
+.controls select:focus-visible{outline:2px solid var(--s3);outline-offset:1px}
+
+/* ---------- resort table ---------- */
+.tablewrap{width:100%;overflow-x:auto}
+table.cmp{border-collapse:collapse;font-family:var(--mono);font-size:12px;
+  width:100%;min-width:760px}
+table.cmp th{
+  font-weight:500;color:var(--dim);font-size:10px;letter-spacing:.12em;
+  text-transform:uppercase;padding:0 10px 10px;text-align:right;white-space:nowrap;
+  vertical-align:bottom
+}
+table.cmp th:first-child,table.cmp td:first-child{text-align:left;padding-left:0}
+table.cmp th small{display:block;font-size:9px;letter-spacing:.08em;color:var(--dim);opacity:.8}
+table.cmp th button{
+  background:none;border:0;padding:0;cursor:pointer;font:inherit;
+  letter-spacing:inherit;text-transform:inherit;color:inherit
+}
+table.cmp th button:hover{color:var(--ice)}
+table.cmp th button:focus-visible{outline:2px solid var(--s3);outline-offset:3px}
+table.cmp th[aria-sort] button{color:var(--ice)}
+table.cmp th[aria-sort=descending] button::after{content:" \2193"}
+table.cmp th[aria-sort=ascending] button::after{content:" \2191"}
+table.cmp td{padding:9px 10px;text-align:right;border-top:1px solid var(--edge);
+  font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+table.cmp tr[data-k]{cursor:pointer}
+table.cmp tr[data-k]:hover td{color:var(--ice)}
+table.cmp tr.open td{background:var(--panel)}
+table.cmp td.who{color:var(--ice)}
+table.cmp td.who button{
+  background:none;border:0;padding:0;cursor:pointer;color:var(--ice);
+  font-family:var(--sans);font-size:13px;font-weight:500;text-align:left
+}
+table.cmp td.who button::before{
+  content:"\25B6";display:inline-block;font-size:7px;color:var(--dim);margin-right:8px;
+  vertical-align:middle;transition:transform .12s
+}
+table.cmp td.who button[aria-expanded=true]::before{transform:rotate(90deg)}
+table.cmp td.who button:focus-visible{outline:2px solid var(--s3);outline-offset:3px}
+table.cmp td .sub{display:block;color:var(--dim);font-size:10px;letter-spacing:.04em;margin-top:1px}
+table.cmp td.who .sub{padding-left:15px}
+table.cmp td.big{color:var(--ice);font-size:14px}
+table.cmp td.z{color:var(--dim)}
+table.cmp td.na{color:var(--dim)}
+table.cmp td.out{color:var(--ice);font-weight:600}
+table.cmp td.out.hi{color:var(--up)}
+table.cmp td.out.lo{color:var(--down)}
+table.cmp td.detail{
+  background:var(--panel);text-align:left;white-space:normal;
+  padding:18px 18px 22px;border-top:0
+}
+table.cmp tr.detail:hover td{color:var(--mute)}
+.detail h3{
+  font-family:var(--mono);font-size:10px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--dim);font-weight:500;margin:0 0 8px
+}
+.detail h3 + .chart{margin-bottom:22px}
+/* The table is wider than a phone and scrolls sideways; keep the charts pinned
+   to the visible width (page padding 40px + cell padding 36px) rather than
+   making the reader chase them. */
+.dwrap{position:sticky;left:0;width:calc(100vw - 76px);max-width:100%}
+.detail .verdict{margin:6px 0 0}
+.nodaily{font-family:var(--mono);font-size:12px;color:var(--dim);margin:0 0 18px}
+.verdict{
+  font-family:var(--mono);font-size:12px;line-height:1.65;color:var(--mute);
+  border-left:2px solid var(--s4);padding:10px 0 10px 14px;margin:20px 0 0
+}
+.verdict b{color:var(--ice);font-weight:600}
+
+/* ---------- charts ---------- */
+.chart{margin:0 0 4px;overflow-x:auto;position:relative}
+.chart svg{display:block;width:100%;min-width:560px;height:auto}
+.chart .axis{fill:var(--dim);font-family:var(--mono);font-size:9px;letter-spacing:.08em}
+.chart .ptitle{text-transform:uppercase;letter-spacing:.13em}
+.chart .grid{stroke:var(--edge);stroke-width:1}
+.chart .zero{stroke:var(--edge2);stroke-width:1;stroke-dasharray:3 3}
+.chart .ln{fill:none;stroke-width:2}
+.chart .ln.depth{stroke:var(--up)}
+.chart .ln.temp{stroke:var(--down);stroke-width:1.6}
+.chart .ln.med{stroke:var(--mute);stroke-width:1.5}
+.chart .bar{fill:var(--ice);opacity:.85}
+.chart .dep{fill:var(--up)}
+.chart .band{fill:var(--s3);opacity:.22}
+.chart .nowline{stroke:var(--ice);stroke-width:1;stroke-dasharray:3 3;opacity:.5}
+.chart .nowdot{fill:var(--up);stroke:var(--void);stroke-width:2}
+.chart .nowtxt{fill:var(--ice)}
+.chart .guide{stroke:var(--edge2);stroke-width:1}
+.chart .hit{stroke:var(--void);stroke-width:1.5}
+.tip{
+  position:absolute;top:8px;left:0;pointer-events:none;opacity:0;transition:opacity .1s;
+  background:var(--void);border:1px solid var(--edge2);padding:8px 10px;border-radius:2px;
+  font-family:var(--mono);font-size:11px;color:var(--mute);white-space:nowrap;z-index:2;
+  box-shadow:0 6px 20px rgba(0,0,0,.55)
+}
+.tip b{display:block;color:var(--ice);font-weight:600;font-size:10px;letter-spacing:.1em;
+  text-transform:uppercase;margin-bottom:6px}
+.tip span{display:flex;align-items:center;gap:8px;line-height:1.55}
+.tip i{width:8px;height:8px;flex:0 0 auto}
+.tip em{margin-left:auto;padding-left:18px;font-style:normal;color:var(--ice);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ---------- across Japan ---------- */
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px 36px}
+.lists h3{
+  font-family:var(--mono);font-size:10px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--dim);font-weight:500;margin:0 0 6px
+}
+.lists ol{list-style:none;margin:0;padding:0}
+.lists li{
+  display:flex;justify-content:space-between;align-items:baseline;gap:14px;
+  padding:8px 0;border-top:1px solid var(--edge);font-size:13px
+}
+.lists li.na{color:var(--dim);font-size:12px}
+.lists li b{
+  font-family:var(--mono);font-weight:500;color:var(--ice);
+  font-variant-numeric:tabular-nums;white-space:nowrap
+}
+.lists .ja{color:var(--dim);font-size:11px;margin-left:8px}
+.lists .alt{font-family:var(--mono);color:var(--dim);font-size:10px;margin-left:8px}
+.lists em{
+  font-style:normal;font-family:var(--mono);font-size:10px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--up);margin-left:8px;
+  border:1px solid var(--edge2);padding:0 5px
+}
+
+/* Wide tracking on small caps suits Latin letters, not CJK (see site.css). */
+html:lang(ja) :is(.status button,.controls label,.detail h3,.lists h3,.lists em,.chart .ptitle),
+html:lang(zh-Hant) :is(.status button,.controls label,.detail h3,.lists h3,.lists em,.chart .ptitle){
+  letter-spacing:.04em
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="kicker" data-i18n="live.kicker">Japan Meteorological Agency · AMeDAS, every 10 minutes</p>
+  <h1><span data-i18n="live.h1">Snow right now</span>
+    <span class="ja">アメダス最新観測</span></h1>
+  <p class="lede" data-i18n="live.lede">What each resort's official weather station is reading at this moment —
+  <b>how deep the snow lies</b>, how much has fallen in the last hour, six hours and day, and how
+  today's depth compares with the same date in recent seasons.</p>
+</header>
+
+<nav class="pages" data-i18n-attrs="aria-label:nav.label" aria-label="Pages">
+  <a href="index.html" data-i18n="nav.records">Records</a>
+  <a href="plan.html" data-i18n="nav.plan">Trip planner</a>
+  <a href="trends.html" data-i18n="nav.trends">Trends</a>
+  <a href="map.html" data-i18n="nav.map">Snow map</a>
+  <a href="live.html" aria-current="page" data-i18n="nav.live">Live</a>
+</nav>
+
+<div class="status" id="status" role="status">
+  <span class="dot" aria-hidden="true"></span>
+  <span id="status-text">Loading the latest observation…</span>
+  <button type="button" id="refresh" data-i18n="live.refresh">Refresh</button>
+</div>
+<div id="alert" class="warn" hidden></div>
+
+<section>
+  <h2 data-i18n="live.h2.now">Right now</h2>
+  <p class="hint" data-i18n="live.nowhint">Across the resort stations below.</p>
+  <dl class="stats" id="stats"></dl>
+</section>
+
+<section>
+  <h2 data-i18n="c.resorts">Resorts</h2>
+  <p class="hint" data-i18n="live.hint">Click a resort for its last 24 hours and where today sits in the record.
+  <b>▲</b> and <b>▼</b> mark a depth above or below the middle 80% of the last seasons for
+  this date.</p>
+  <div class="controls">
+    <label><span data-i18n="live.area">Area</span>
+      <select id="area" data-i18n-attrs="aria-label:live.areaAria" aria-label="Filter by area"></select></label>
+  </div>
+  <div class="tablewrap">
+    <table class="cmp" id="tbl">
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<section id="japan" hidden>
+  <h2 data-i18n="live.h2.japan">Across Japan</h2>
+  <p class="hint" id="jhint"></p>
+  <div class="lists">
+    <div><h3 data-i18n="live.top.depth">Deepest snow · cm</h3><ol id="topdepth"></ol></div>
+    <div><h3 data-i18n="live.top.new">Most new snow, last 24 h · cm</h3><ol id="topnew"></ol></div>
+  </div>
+</section>
+
+<footer id="foot"></footer>
+</div>
+
+<script>
+const DATA = /*__ROSTER__*/null;
+const GROUPS = /*__GROUPS__*/null;
+const SEASON = /*__SEASON__*/null;
+const NORMALS = /*__NORMALS__*/null;
+</script>
+<script src="i18n.js"></script>
+<script src="locales/en.js"></script>
+<script src="locales/ja.js"></script>
+<script src="locales/zh-Hant.js"></script>
+<script src="site.js"></script>
+<script>
+/* JMA's own AMeDAS map reads these files. They are public and send
+   Access-Control-Allow-Origin: *, but they are not a documented API, so every
+   read below assumes the shape could change and says so on the page if it does. */
+const FEED = "https://www.jma.go.jp/bosai/amedas";
+const POLL_MS = 60000;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// Resolved here because attachHover paints its dots with setAttribute("fill", ...).
+const COLOUR = {depth:css("--up"), snow:css("--ice"), temp:css("--down")};
+// Column order; each key names a "live.col.<key>" heading.
+const COLS = ["name", "depth", "typ", "gap", "s1", "s6", "s24", "temp", "wind"];
+const UNITS = {depth:"cm", typ:"cm", gap:"cm", s1:"cm", s6:"cm", s24:"cm", temp:"\u00b0C", wind:"m/s"};
+const SORTS = {
+  name:r => r.name.toLowerCase(), depth:r => r.depth, typ:r => r.typ && r.typ.p50,
+  gap:r => r.gap, s1:r => r.s1, s6:r => r.s6, s24:r => r.s24, temp:r => r.temp, wind:r => r.wind,
+};
+
+let feed = null;            // {at, snowAt, latest, hourly}: the observation on screen
+let failure = null;         // the last poll's error, cleared by the next good one
+let sortBy = "depth", sortDir = -1;
+let areaFilter = "";
+let expanded = null;        // resort whose detail row is open
+let stations = null;        // JMA's station table, only for the nation-wide lists
+let polling = false;
+const traces = {};          // "code@time" -> promise of the last 24 hours
+
+const esc = s => String(s).replace(/[&<>"]/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const jst = ms => new Date(ms + 9 * 3600e3).toISOString();   // read its fields as JST
+const clock = at => at.slice(11, 16);
+const stampOf = at => at.slice(0, 19).replace(/[-T:]/g, "");  // -> 20261213110000
+
+async function getJSON(url){
+  const r = await fetch(url);
+  if(!r.ok) throw new Error("HTTP " + r.status + " " + url.replace(FEED, ""));
+  return r.json();
+}
+
+/* JMA sends [value, quality]. Quality 0 is normal and 1 is slightly short of
+   data; anything else is a gauge that is off, failed or unsure, and its value
+   is not a reading -- a 0 with quality 6 is not an empty sky. */
+function reading(rec, key){
+  const r = rec && rec[key];
+  return r && r[0] != null && (r[1] === 0 || r[1] === 1) ? r[0] : null;
+}
+
+/* Snow depth and snowfall are only in the files stamped on the hour; temperature
+   and wind are in every one. So the page reads two: the newest, and the
+   newest on-the-hour one. */
+async function loadFeed(at){
+  const stamp = stampOf(at), hourStamp = stamp.slice(0, 10) + "0000";
+  const [latest, hourly] = await Promise.all([
+    getJSON(`${FEED}/data/map/${stamp}.json`),
+    hourStamp === stamp ? null
+      : getJSON(`${FEED}/data/map/${hourStamp}.json`).catch(() => null),
+  ]);
+  const snowAt = hourStamp === stamp ? at : at.slice(0, 14) + "00:00" + at.slice(19);
+  return {at, snowAt, latest, hourly: hourStamp === stamp ? latest : hourly};
+}
+
+async function poll(){
+  if(polling) return;
+  polling = true;
+  let changed = false;
+  try{
+    // Ask which observation is newest instead of working it out: a file that
+    // does not exist yet is a 404 that JMA's CDN holds on to.
+    const res = await fetch(FEED + "/data/latest_time.txt", {cache:"no-cache"});
+    if(!res.ok) throw new Error("HTTP " + res.status + " /data/latest_time.txt");
+    const at = (await res.text()).trim();
+    if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(at))
+      throw new Error("unexpected latest_time.txt");
+    if(!feed || feed.at !== at){
+      feed = await loadFeed(at);
+      for(const id in traces) if(!id.endsWith("@" + at)) delete traces[id];
+      changed = true;
+    }
+    failure = null;
+  }catch(e){
+    failure = e;
+    changed = !feed;
+  }finally{
+    polling = false;
+  }
+  if(changed) render(); else { paintStatus(); paintAlert(feed ? rowsNow() : []); }
+}
+
+/* ---------- today against the record ---------- */
+
+function todayOrd(){
+  const m = +feed.at.slice(5, 7), d = +feed.at.slice(8, 10);
+  return ORD[m] === undefined ? null : ord(m, d);
+}
+
+function typical(k){
+  const o = todayOrd(), n = o == null ? null : NORMALS[DATA[k].daily];
+  return n && n.p50[o] != null ? {p10:n.p10[o], p50:n.p50[o], p90:n.p90[o]} : null;
+}
+
+function rowFor(k){
+  const d = DATA[k], h = feed.hourly && feed.hourly[d.live], l = feed.latest[d.live];
+  const depth = reading(h, "snow"), typ = typical(k);
+  return {
+    k, name:nameOf(k), area:areaLabel(d.area), areaKey:d.area, station:d.station, elev:d.station_m,
+    depth, typ, gap: depth != null && typ ? depth - typ.p50 : null,
+    s1:reading(h, "snow1h"), s6:reading(h, "snow6h"), s24:reading(h, "snow24h"),
+    temp:reading(l, "temp"), wind:reading(l, "wind"), dir:reading(l, "windDirection"),
+  };
+}
+
+const rowsNow = () => Object.keys(DATA).filter(k => DATA[k].live).map(rowFor);
+
+/* Registry order, so ties in any sort fall back to how the other pages list them. */
+const ORDER = Object.values(GROUPS).flatMap(a => Object.values(a).flat());
+
+function ordered(rows){
+  const by = SORTS[sortBy];
+  return rows.sort((a, b) => {
+    const x = by(a), y = by(b);
+    if(x == null || y == null) return (x == null) - (y == null);    // blanks last
+    if(x !== y) return (x < y ? -1 : 1) * sortDir;
+    if(sortBy !== "s24" && a.s24 !== b.s24 && a.s24 != null && b.s24 != null)
+      return b.s24 - a.s24;
+    return ORDER.indexOf(a.k) - ORDER.indexOf(b.k);
+  });
+}
+
+/* ---------- painting ---------- */
+
+function paintStatus(){
+  const box = el("status"), text = el("status-text");
+  box.classList.toggle("failed", !!failure);
+  if(!feed){
+    text.textContent = T(failure ? "live.status.unreachable" : "live.status.loading");
+    return;
+  }
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(feed.at)) / 60000));
+  // JMA publishes an observation about 7 minutes after its timestamp, so a
+  // fresh page normally reads 7 to 17. Past 30 something upstream is late.
+  box.classList.toggle("stale", mins > 30);
+  const parts = [
+    T("live.status.observed", {time:clock(feed.at), date:dateLabel(+feed.at.slice(5, 7), +feed.at.slice(8, 10))}),
+    mins < 1 ? T("live.status.justNow")
+      : mins < 90 ? T("live.status.min", {n:mins}) : T("live.status.hour", {n:Math.round(mins / 60)}),
+  ];
+  if(feed.hourly && feed.snowAt !== feed.at) parts.push(T("live.status.snowAt", {time:clock(feed.snowAt)}));
+  parts.push(T("live.status.checks"));
+  text.innerHTML = parts.join(" \u00b7 ");
+}
+
+function paintAlert(rows){
+  const msgs = [];
+  if(failure)
+    msgs.push(feed
+      ? T("live.alert.refresh", {err:esc(failure.message), time:clock(feed.at)})
+      : T("live.alert.load", {err:esc(failure.message)}));
+  if(feed && !feed.hourly)
+    msgs.push(T("live.alert.snow", {time:clock(feed.snowAt)}));
+  else if(feed && rows.length && rows.every(r => r.depth == null && r.s24 == null))
+    msgs.push(T("live.alert.gauges"));
+  const box = el("alert");
+  box.hidden = !msgs.length;
+  box.innerHTML = msgs.join("<br>");
+}
+
+function paintStats(rows){
+  const best = (key, dir) => rows.reduce((b, r) =>
+    r[key] == null ? b : (b == null || dir * (r[key] - b[key]) > 0 ? r : b), null);
+  const deep = best("depth", 1), fall = best("s24", 1), cold = best("temp", -1);
+  const box = (label, value, unit, sub) =>
+    `<div class="stat"><dt>${label}</dt><dd>${value}${unit ? `<small>${unit}</small>` : ""}</dd>`
+    + `<div class="sub">${sub}</div></div>`;
+  const reporting = rows.filter(r => r.depth != null).length;
+  el("stats").innerHTML =
+    box(T("live.stat.reporting"), reporting, T("live.stat.of", {n:rows.length}), T("live.stat.stations"))
+    + box(T("live.stat.deepest"), deep ? deep.depth : "\u2014", deep ? "cm" : "",
+          !deep ? T("live.stat.noDepth") : deep.depth > 0 ? esc(deep.name) : T("live.stat.bare"))
+    + box(T("live.stat.fall"), fall ? fall.s24 : "\u2014", fall ? "cm" : "",
+          !fall ? T("live.stat.noReadings") : fall.s24 > 0 ? esc(fall.name) : T("live.stat.noFall"))
+    + box(T("live.stat.cold"), cold ? cold.temp.toFixed(1) : "\u2014", cold ? "\u00b0C" : "",
+          cold ? esc(cold.name) : T("live.stat.noReadings"));
+}
+
+function snowCell(v, dp){
+  return v == null ? `<td class="na">\u2014</td>` : `<td${v === 0 ? ` class="z"` : ""}>${v.toFixed(dp || 0)}</td>`;
+}
+
+function gapCell(r){
+  if(r.gap == null) return `<td class="na">\u2014</td>`;
+  const g = Math.round(r.gap), t = r.typ;
+  const range = {lo:t.p10, hi:t.p90};
+  const txt = (g > 0 ? "+" : "") + g;
+  if(r.depth > t.p90) return `<td class="out hi" title="${esc(T("live.gap.above", range))}">\u25B2 ${txt}</td>`;
+  if(r.depth < t.p10) return `<td class="out lo" title="${esc(T("live.gap.below", range))}">\u25BC ${txt}</td>`;
+  return `<td${g === 0 ? ` class="z"` : ""}>${txt}</td>`;
+}
+
+function rowHtml(r){
+  const open = r.k === expanded;
+  const where = esc(r.area) + " \u00b7 " + esc(r.station)
+    + (r.elev != null ? " " + Math.round(r.elev) + " m" : "");
+  const dir = r.dir != null && r.dir >= 0 && r.dir <= 16 ? T("live.dir." + r.dir) : "";
+  return `<tr data-k="${r.k}"${open ? ` class="open"` : ""}>`
+    + `<td class="who"><button type="button" aria-expanded="${open}">${esc(r.name)}</button>`
+    + `<span class="sub">${where}</span></td>`
+    + (r.depth == null ? `<td class="big na">\u2014</td>` : `<td class="big">${r.depth}</td>`)
+    + (r.typ ? `<td>${r.typ.p50}</td>` : `<td class="na">\u2014</td>`)
+    + gapCell(r) + snowCell(r.s1) + snowCell(r.s6) + snowCell(r.s24)
+    + (r.temp == null ? `<td class="na">\u2014</td>` : `<td>${r.temp.toFixed(1)}</td>`)
+    + (r.wind == null ? `<td class="na">\u2014</td>`
+        : `<td>${r.wind.toFixed(1)}${dir ? `<span class="sub">${esc(dir)}</span>` : ""}</td>`)
+    + `</tr>`;
+}
+
+const detailHtml = () =>
+  `<tr class="detail"><td class="detail" colspan="${COLS.length}"><div class="dwrap">`
+  + `<h3>${T("live.d.h24")}</h3><div class="chart" id="c24"></div>`
+  + `<h3>${T("live.d.hseason")}</h3><div class="chart" id="cseason"></div>`
+  + `<p class="verdict" id="vseason"></p></div></td></tr>`;
+
+function paintTable(rows){
+  el("thead").innerHTML = "<tr>" + COLS.map(k =>
+    `<th scope="col"${k === sortBy ? ` aria-sort="${sortDir < 0 ? "descending" : "ascending"}"` : ""}>`
+    + `<button type="button" data-sort="${k}"${k === "typ" ? ` title="${esc(T("live.col.typ.tip"))}"` : ""}>`
+    + `${T("live.col." + k)}</button>`
+    + (UNITS[k] ? `<small>${UNITS[k]}</small>` : "") + `</th>`).join("") + "</tr>";
+  el("tbody").innerHTML = rows.map(r => rowHtml(r) + (r.k === expanded ? detailHtml() : "")).join("")
+    || `<tr><td colspan="${COLS.length}" class="na">${T("live.noResorts")}</td></tr>`;
+  if(rows.some(r => r.k === expanded)) fillDetail(expanded);
+}
+
+function render(){
+  paintStatus();
+  if(!feed){ paintAlert([]); return; }
+  const all = rowsNow();
+  paintAlert(all);
+  paintStats(all);
+  paintTable(ordered(areaFilter ? all.filter(r => r.areaKey === areaFilter) : all));
+  paintJapan();
+}
+
+/* ---------- the open resort ---------- */
+
+function fillDetail(k){
+  paintSeason(k);
+  paint24(k);
+}
+
+/* Typical depth through the season, with today's reading placed on it. */
+function paintSeason(k){
+  const host = el("cseason"), note = el("vseason");
+  const say = msg => { host.innerHTML = `<p class="nodaily">${msg}</p>`; note.hidden = true; };
+  note.hidden = false;
+  const o = todayOrd(), n = NORMALS[DATA[k].daily];
+  if(o == null)
+    return say(T("live.s.off", {from:mname(MON[0]), to:mname(MON[MON.length - 1])}));
+  if(!n) return say(T("live.s.nostation"));
+  if(n.p50[o] == null) return say(T("live.s.thin"));
+
+  const depth = reading(feed.hourly && feed.hourly[DATA[k].live], "snow");
+  const W = 760, H = 232, P = {l:50, r:16, t:14, b:28};
+  const iw = W - P.l - P.r, ih = H - P.t - P.b;
+  const maxv = Math.max(10, ...n.p90.filter(v => v != null), depth || 0) * 1.08;
+  const X = i => P.l + i / (NDAYS - 1) * iw;
+  const Y = v => P.t + ih - v / maxv * ih;
+  const days = n.p50.flatMap((v, i) => v == null ? [] : [i]);
+  const pt = (i, v) => X(i).toFixed(1) + "," + Y(v).toFixed(1);
+
+  let g = axes(W, H, P, maxv, X);
+  g += `<polygon class="band" points="${days.map(i => pt(i, n.p90[i])).join(" ")} `
+     + `${[...days].reverse().map(i => pt(i, n.p10[i])).join(" ")}"/>`;
+  g += `<polyline class="ln med" points="${days.map(i => pt(i, n.p50[i])).join(" ")}"/>`;
+  g += `<line class="nowline" x1="${X(o).toFixed(1)}" y1="${P.t}" x2="${X(o).toFixed(1)}" y2="${P.t + ih}"/>`;
+  if(depth != null){
+    const right = X(o) > W * 0.7;
+    g += `<circle class="nowdot" cx="${X(o).toFixed(1)}" cy="${Y(depth).toFixed(1)}" r="5"/>`
+       + `<text class="axis nowtxt" x="${(X(o) + (right ? -10 : 10)).toFixed(1)}" `
+       + `y="${(Y(depth) + 3).toFixed(1)}" text-anchor="${right ? "end" : "start"}">${esc(T("live.s.now", {cm:depth}))}</text>`;
+  }
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T("live.s.aria"))}">${g}</svg>`;
+
+  const f = fromOrd(o);
+  const stance = depth == null ? "" : T(
+    depth > n.p90[o] ? "live.s.hi" :
+    depth < n.p10[o] ? "live.s.lo" :
+    depth >= n.p50[o] ? "live.s.abovemed" : "live.s.belowmed");
+  const vars = {date:dateLabel(f.m, f.d), n:n.n, med:n.p50[o], lo:n.p10[o], hi:n.p90[o]};
+  note.innerHTML = (depth == null ? T("live.s.sum.nodepth", vars) : T("live.s.sum", {...vars, now:depth, stance}))
+    + T("c.join") + T("live.s.legend");
+}
+
+/* The last 24 hours come from the station's own file, three hours at a time.
+   JST is a whole number of 3-hour blocks from UTC, so blocks can be walked in
+   epoch milliseconds. */
+async function loadTrace(code, at){
+  const end = Date.parse(at), start = end - 24 * 3600e3, block = 3 * 3600e3;
+  const urls = [];
+  for(let t = Math.floor(start / block) * block; t <= end; t += block){
+    const j = jst(t);
+    urls.push(`${FEED}/data/point/${code}/${j.slice(0,4)}${j.slice(5,7)}${j.slice(8,10)}_${j.slice(11,13)}.json`);
+  }
+  const parts = await Promise.all(urls.map(u => getJSON(u).catch(() => null)));
+  if(parts.every(p => p === null)) throw new Error("no file for this station");
+  const merged = Object.assign({}, ...parts.filter(Boolean));
+  return Object.keys(merged).map(s => ({
+    ms: Date.parse(`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}T${s.slice(8,10)}:${s.slice(10,12)}:00+09:00`),
+    rec: merged[s],
+  })).filter(p => p.ms >= start && p.ms <= end).sort((a, b) => a.ms - b.ms).map(p => ({
+    ms:p.ms, depth:reading(p.rec, "snow"), s1:reading(p.rec, "snow1h"), temp:reading(p.rec, "temp"),
+  }));
+}
+
+function trace(code, at){
+  const id = code + "@" + at;
+  if(!traces[id]) traces[id] = loadTrace(code, at).catch(e => { delete traces[id]; throw e; });
+  return traces[id];
+}
+
+function svg24(pts, at){
+  const W = 760, H = 310, P = {l:50, r:16};
+  const iw = W - P.l - P.r, end = Date.parse(at), start = end - 24 * 3600e3;
+  const X = ms => P.l + (ms - start) / (end - start) * iw;
+  const A = {top:26, h:78}, B = {top:140, h:44}, C = {top:218, h:62};
+  [A, B, C].forEach(p => p.bot = p.top + p.h);
+  const f = v => v.toFixed(1);
+  const hrs = pts.filter(p => p.ms % 3600e3 === 0);
+  // A mark every 6 hours of JST, which is not a multiple of 6 from UTC.
+  const six = 6 * 3600e3, off = 9 * 3600e3, ticks = [];
+  for(let t = Math.ceil((start + off) / six) * six - off; t <= end; t += six) ticks.push(t);
+  let g = "";
+
+  const frame = (p, title, lo, hi, labels) => {
+    g += `<text class="axis ptitle" x="${P.l}" y="${p.top - 9}">${esc(title)}</text>`;
+    ticks.forEach(t => {
+      g += `<line class="grid" x1="${f(X(t))}" y1="${p.top}" x2="${f(X(t))}" y2="${p.bot}"/>`;
+    });
+    labels.forEach(v => {
+      const y = p.bot - (v - lo) / (hi - lo) * p.h;
+      g += `<line class="grid" x1="${P.l}" y1="${f(y)}" x2="${P.l + iw}" y2="${f(y)}"/>`
+         + `<text class="axis" x="${P.l - 6}" y="${f(y + 3)}" text-anchor="end">${v}</text>`;
+    });
+  };
+  const none = p => { g += `<text class="axis" x="${P.l + iw / 2}" y="${f(p.top + p.h / 2)}" text-anchor="middle">${esc(T("live.c.empty"))}</text>`; };
+  const path = (list, cls) => {
+    let d = "", pen = false;
+    list.forEach(q => { if(!q){ pen = false; return; } d += (pen ? "L" : "M") + f(q[0]) + "," + f(q[1]); pen = true; });
+    return d ? `<path class="ln ${cls}" d="${d}"/>` : "";
+  };
+  ticks.forEach(t => {
+    g += `<text class="axis" x="${f(X(t))}" y="${H - 8}" text-anchor="middle">${jst(t).slice(11, 16)}</text>`;
+  });
+
+  // snow depth, read on the hour
+  const dmax = Math.max(1, Math.ceil(Math.max(0, ...hrs.map(p => p.depth || 0))));
+  const Yd = v => A.bot - v / dmax * A.h;
+  frame(A, T("live.c.depth"), 0, dmax, [0, dmax]);
+  if(hrs.some(p => p.depth != null)){
+    g += path(hrs.map(p => p.depth == null ? null : [X(p.ms), Yd(p.depth)]), "depth");
+    hrs.forEach(p => { if(p.depth != null) g += `<circle class="dep" cx="${f(X(p.ms))}" cy="${f(Yd(p.depth))}" r="2.5"/>`; });
+  } else none(A);
+
+  // new snow in each hour, drawn over the hour it fell in
+  const bmax = Math.max(1, Math.ceil(Math.max(0, ...hrs.map(p => p.s1 || 0))));
+  const Yb = v => B.bot - v / bmax * B.h;
+  frame(B, T("live.c.new"), 0, bmax, [0, bmax]);
+  if(hrs.some(p => p.s1 != null)){
+    const bw = iw / 24 * 0.7;
+    hrs.forEach(p => { if(p.s1) g += `<rect class="bar" x="${f(X(p.ms) - iw / 24 * 0.85)}" y="${f(Yb(p.s1))}" width="${f(bw)}" height="${f(B.bot - Yb(p.s1))}"/>`; });
+  } else none(B);
+
+  // temperature, every 10 minutes
+  const temps = pts.filter(p => p.temp != null).map(p => p.temp);
+  const tlo = Math.floor(Math.min(0, ...temps)), thi = Math.max(tlo + 1, Math.ceil(Math.max(0, ...temps)));
+  const Yt = v => C.bot - (v - tlo) / (thi - tlo) * C.h;
+  frame(C, T("live.c.temp"), tlo, thi, [...new Set([tlo, 0, thi])]);
+  if(temps.length){
+    g += `<line class="zero" x1="${P.l}" y1="${f(Yt(0))}" x2="${P.l + iw}" y2="${f(Yt(0))}"/>`;
+    g += path(pts.map(p => p.temp == null ? null : [X(p.ms), Yt(p.temp)]), "temp");
+  } else none(C);
+
+  g += `<line class="guide" x1="0" y1="${A.top}" x2="0" y2="${C.bot}" opacity="0"/>`;
+  [0, 1, 2].forEach(() => { g += `<circle class="hit" r="3.5" opacity="0"/>`; });
+
+  const model = {W, at(xv){
+    if(!hrs.length) return null;
+    const ms = start + (xv - P.l) / iw * (end - start);
+    const p = hrs.reduce((b, q) => Math.abs(q.ms - ms) < Math.abs(b.ms - ms) ? q : b);
+    const rows = [];
+    if(p.depth != null) rows.push({name:T("live.tip.depth"), colour:COLOUR.depth, y:Yd(p.depth), value:p.depth + " cm"});
+    if(p.s1 != null) rows.push({name:T("live.tip.new"), colour:COLOUR.snow, y:Yb(p.s1), value:p.s1 + " cm/h"});
+    if(p.temp != null) rows.push({name:T("live.tip.temp"), colour:COLOUR.temp, y:Yt(p.temp), value:p.temp.toFixed(1) + " \u00b0C"});
+    if(!rows.length) return null;
+    const j = jst(p.ms);
+    return {x:X(p.ms), rows,
+      label:T(j.slice(0, 10) === at.slice(0, 10) ? "live.tip.today" : "live.tip.yesterday", {time:j.slice(11, 16)})};
+  }};
+  return {model, svg:`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T("live.c.aria"))}">${g}</svg>`};
+}
+
+async function paint24(k){
+  const at = feed.at, say = msg => { const h = el("c24"); if(h) h.innerHTML = `<p class="nodaily">${msg}</p>`; };
+  say(T("live.c.loading"));
+  try{
+    const pts = await trace(DATA[k].live, at);
+    const host = el("c24");
+    if(!host || expanded !== k || !feed || feed.at !== at) return;
+    if(!pts.length) return say(T("live.c.none"));
+    const chart = svg24(pts, at);
+    host.innerHTML = chart.svg;
+    attachHover(host, chart.model);
+  }catch(e){
+    if(expanded === k) say(T("live.c.fail", {err:esc(e.message)}));
+  }
+}
+
+/* ---------- across Japan ---------- */
+
+async function paintJapan(){
+  if(!feed || !feed.hourly) return;
+  const at = feed.at;
+  try{ stations = stations || await getJSON(FEED + "/const/amedastable.json"); }
+  catch(e){ return; }                       // a nicety; the resort table stands without it
+  if(!feed || feed.at !== at) return;
+
+  const ours = {};
+  Object.keys(DATA).filter(k => DATA[k].live).forEach(k => (ours[DATA[k].live] ||= []).push(nameOf(k)));
+  const rows = [];
+  let gauges = 0;
+  for(const code in feed.hourly){
+    const rec = feed.hourly[code];
+    if(!rec.snow || !stations[code]) continue;
+    gauges++;
+    const depth = reading(rec, "snow");
+    if(depth != null) rows.push({code, depth, s24:reading(rec, "snow24h")});
+  }
+  // JMA's station names are Japanese and stay so in every language, as on the
+  // other pages; English adds JMA's romanisation.
+  const label = s => I18N.lang === "en" && s.enName
+    ? `${esc(s.enName)}<span class="ja">${esc(s.kjName)}</span>` : esc(s.kjName);
+  const item = (r, v) => {
+    const s = stations[r.code];
+    return `<li><span>${label(s)}<span class="alt">${s.alt} m</span>`
+      + (ours[r.code] ? `<em>${esc(I18N.list(ours[r.code]))}</em>` : "") + `</span><b>${v}</b></li>`;
+  };
+  const deepest = rows.filter(r => r.depth > 0).sort((a, b) => b.depth - a.depth).slice(0, 10);
+  const falling = rows.filter(r => r.s24 > 0).sort((a, b) => b.s24 - a.s24).slice(0, 10);
+  el("topdepth").innerHTML = deepest.map(r => item(r, r.depth)).join("")
+    || `<li class="na">${T(rows.length ? "live.j.nolying" : "live.j.noDepth")}</li>`;
+  el("topnew").innerHTML = falling.map(r => item(r, r.s24)).join("")
+    || `<li class="na">${T(rows.length ? "live.j.noFall" : "live.j.noSnow")}</li>`;
+  el("jhint").textContent = T("live.j.hint", {n:rows.length, m:gauges});
+  el("japan").hidden = false;
+}
+
+/* ---------- wiring ---------- */
+
+const areaSel = el("area");
+
+/* Everything the page words itself that is not rebuilt on each render. */
+function paintStatic(){
+  areaSel.innerHTML = `<option value="">${esc(T("live.allAreas"))}</option>` + Object.values(GROUPS).flatMap(a =>
+    Object.entries(a).filter(([, ks]) => ks.some(k => DATA[k].live))
+      .map(([name]) => `<option value="${esc(name)}">${esc(areaLabel(name))}</option>`)).join("");
+  areaSel.value = areaFilter;
+  el("foot").innerHTML = T("live.foot");
+  paintStatus();
+}
+
+areaSel.onchange = () => { areaFilter = areaSel.value; if(feed) render(); };
+el("thead").onclick = e => {
+  const b = e.target.closest("[data-sort]");
+  if(!b || !feed) return;
+  if(b.dataset.sort === sortBy) sortDir = -sortDir;
+  else { sortBy = b.dataset.sort; sortDir = sortBy === "name" ? 1 : -1; }
+  render();
+};
+el("tbody").onclick = e => {
+  const tr = e.target.closest("tr[data-k]");
+  if(!tr) return;
+  expanded = expanded === tr.dataset.k ? null : tr.dataset.k;
+  render();
+};
+el("refresh").onclick = () => poll();
+setInterval(() => { if(!document.hidden) poll(); }, POLL_MS);
+document.addEventListener("visibilitychange", () => { if(!document.hidden) poll(); });
+I18N.onChange(() => { paintStatic(); if(feed) render(); });
+
+paintStatic();
+poll();
+</script>
+</body>
+</html>

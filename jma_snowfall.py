@@ -11,6 +11,7 @@ Stdlib only. Run from anywhere with access to data.jma.go.jp.
     python3 jma_snowfall.py verify        # Kutchan vs the transcribed table
     python3 jma_snowfall.py daily         # daily snow and depth, incremental
     python3 jma_snowfall.py survey        # annual totals for every snow station
+    python3 jma_snowfall.py live          # map resorts onto the live AMeDAS feed
 
 then `python3 site.py build` to regenerate the pages.
 
@@ -39,6 +40,7 @@ import csv
 import gzip
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -51,6 +53,10 @@ UA = "Mozilla/5.0 (compatible; personal snowfall research; stdlib urllib)"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 DAILY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "daily")
 INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "station_index.json")
+LIVE = os.path.join(OUT, "live.json")
+# JMA's own map of the network reads this feed, so it is the closest thing to a
+# public one; it is not a documented API and may change without notice.
+AMEDAS = "https://www.jma.go.jp/bosai/amedas"
 FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        "fixtures", "niseko_kutchan.csv")
 
@@ -672,6 +678,56 @@ def survey(names=None):
 
 
 # --------------------------------------------------------------------------
+# live feed
+# --------------------------------------------------------------------------
+
+def _km(a, b):
+    """Distance in km between two (lat, lon) pairs in decimal degrees."""
+    dy = (a[0] - b[0]) * 111.2
+    dx = (a[1] - b[1]) * 111.2 * math.cos(math.radians((a[0] + b[0]) / 2))
+    return math.hypot(dx, dy)
+
+
+def live():
+    """Match each resort's station to its code in JMA's live AMeDAS feed.
+
+    History is keyed by (prec_no, block_no); the live feed by a five-digit
+    code from a different table, and nothing relates the two numbers --
+    倶知安 is 16-47433 in one and 16217 in the other. Name and position do.
+    Name alone is not enough: there are two 湯沢 and two 山形 in the network.
+    The nearest station of that name wins, and one more than a kilometre from
+    where the history puts it is refused rather than guessed at.
+
+    One request, for the station table. The page reads the feed itself, so
+    nothing else is fetched here. Writes data/live.json, keyed like the daily
+    cache: {"jma-<prec>-<block>": "<live code>"}.
+    """
+    index = load_index()
+    table = json.loads(get(f"{AMEDAS}/const/amedastable.json"))
+    where = {code: (s["lat"][0] + s["lat"][1] / 60, s["lon"][0] + s["lon"][1] / 60)
+             for code, s in table.items()}
+    out, bad = {}, []
+    for resort, (station_ja, prec, _) in RESORTS.items():
+        st = index.get(f"{prec}:{station_ja}")
+        if not st or st.get("lat") is None:
+            bad.append(f"{resort}: {station_ja} has no position in the station index")
+            continue
+        near = [(_km((st["lat"], st["lon"]), where[c]), c)
+                for c, s in table.items() if s["kjName"] == station_ja]
+        km, code = min(near, default=(None, None))
+        if code is None or km > 1.0:
+            bad.append(f"{resort}: no live station named {station_ja} within 1 km"
+                       + (f" (nearest is {km:.1f} km away)" if code else ""))
+            continue
+        out[f"jma-{st['prec_no']}-{st['block_no']}"] = code
+    with open(LIVE, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=1, sort_keys=True)
+    print(f"{len(out)} stations -> {LIVE}")
+    if bad:
+        sys.stderr.write("no live feed for:\n  " + "\n  ".join(bad) + "\n")
+
+
+# --------------------------------------------------------------------------
 # regression check
 # --------------------------------------------------------------------------
 
@@ -722,6 +778,8 @@ if __name__ == "__main__":
         fetch(sys.argv[2:] or list(RESORTS))
     elif cmd == "survey":
         survey(sys.argv[2:] or None)
+    elif cmd == "live":
+        live()
     elif cmd == "daily":
         daily(sys.argv[2:] or list(RESORTS))
     elif cmd == "verify":

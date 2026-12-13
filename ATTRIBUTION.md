@@ -9,6 +9,12 @@ visible, which every page footer does. JMA revises historical values
 retrospectively, so figures here are current as of the last workflow run, not
 permanent.
 
+**Live readings** — Japan Meteorological Agency, AMeDAS observations
+(https://www.jma.go.jp/bosai/amedas/), read by the visitor's browser on the live
+page and never stored in this repository. Snow depth, new-snow depth over 1, 6
+and 24 hours, temperature and wind. The page reorders, filters and compares them
+with the history above, which is processing, and says so in its footer.
+
 **Resort elevations and claimed annual snowfall** — Powderhounds, "Japan ski
 resort statistics comparison". Used in `reference.json` for context only. The
 claimed figures are resort marketing numbers and are not observations; they are

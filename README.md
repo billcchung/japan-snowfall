@@ -33,6 +33,7 @@ python3 jma_snowfall.py fetch
 python3 jma_snowfall.py verify
 python3 jma_snowfall.py daily
 python3 jma_snowfall.py survey
+python3 jma_snowfall.py live
 python3 site.py build
 ```
 
@@ -43,9 +44,9 @@ AMeDAS station, roughly 1,400 in all. `daily` is one request per station-month:
 about 14,000 from cold, and ~300 on a weekly run because cached months are
 skipped. `survey` is one request per snow-recording station, about 350, and is
 independent of the resort list — it uses JMA's annual (寒候年) tables, where a
-station's whole record arrives in a single request. Pass resort names to
-`fetch` or `daily` to do a subset; both ignore resorts belonging to another
-source.
+station's whole record arrives in a single request. `live` is one request, for
+JMA's AMeDAS station table. Pass resort names to `fetch` or `daily` to do a
+subset; both ignore resorts belonging to another source.
 
 ## What's in the repo
 
@@ -56,16 +57,18 @@ source.
 | `plan.html` | Multi-resort trip planner. Generated — edit `plan-template.html`. |
 | `trends.html` | Season-by-season change per resort. Generated — edit `trends-template.html`. |
 | `map.html` | Every snow-measuring station in Japan, mapped. Generated — edit `map-template.html`. |
-| `*-template.html` | Markup for the four pages. `/*__DATA__*/null`, `/*__GROUPS__*/null`, `/*__SEASON__*/null` and `/*__TOTAL__*/0` are where the data lands. |
-| `site.css`, `site.js` | Shared styling and shared behaviour — picker, date controls, stats, daily cache. Each page defines its own `renderPage()`. |
+| `live.html` | Current station readings against the same date in recent seasons. Generated — edit `live-template.html`. |
+| `*-template.html` | Markup for the five pages. `/*__DATA__*/null`, `/*__GROUPS__*/null`, `/*__SEASON__*/null` and `/*__TOTAL__*/0` are where the data lands; the live page takes `/*__ROSTER__*/null` (`DATA` without the season records) and `/*__NORMALS__*/null` instead. |
+| `site.css`, `site.js` | Shared styling and shared behaviour — picker, date controls, stats, daily cache. Each page defines its own `renderPage()`; the live page uses only the helpers and the hover readout. |
 | `i18n.js` | Language detection, the switcher, `T()` and the helpers that name resorts and months in the current language. Loaded first on every page. |
 | `locales/en.js`, `ja.js`, `zh-Hant.js` | Every string the pages show, one flat key-to-text table per language. English is the source. |
 | `i18n_check.py` | Fails if the three languages drift apart. See [Languages](#languages). |
-| `jma_snowfall.py` | The Japan fetcher: `discover`, `fetch`, `verify`, `daily`. Knows JMA and nothing else. |
+| `jma_snowfall.py` | The Japan fetcher: `discover`, `fetch`, `verify`, `daily`, `survey`, `live`. Knows JMA and nothing else. |
 | `site.py` | `build` — registry plus CSVs to HTML. Knows no weather service. |
 | `data/*.csv` | One file per resort, one row per season. Generated. |
 | `data/daily/*.json` | Daily new snow and snow depth, one file per station. Generated, cached. |
 | `data/stations.json` | Season-by-season snowfall for every station in the country that records it, plus the whole network's coordinates. Feeds the map. |
+| `data/live.json` | Each station's code in JMA's live AMeDAS feed, keyed like the daily cache. Written by `live`. |
 | `reference.json` | Resort elevations and claimed annual snowfall. |
 | `fixtures/niseko_kutchan.csv` | The hand-transcribed Kutchan table. `verify` checks the scrape against it. |
 | `seed_kutchan.py` | Prints that fixture to stdout: `python3 seed_kutchan.py > fixtures/niseko_kutchan.csv`. |
@@ -104,6 +107,38 @@ a `<script src="locales/<code>.js">` to each template, add the code to `LANGS` a
 `normalise()` in `i18n.js`, add its `names` and `areas_i18n`, and a font rule in
 `site.css` if the default faces lack its script.
 
+## The live page
+
+`live.html` is the one page the repo's data alone doesn't drive. The browser
+reads JMA's AMeDAS feed directly — the files behind JMA's own AMeDAS map, served
+with `Access-Control-Allow-Origin: *` — so no server and no scheduled job sit in
+the path. Opening the page shows the latest observation, and it asks again every
+minute.
+
+- `latest_time.txt` names the newest observation. The page asks rather than
+  working it out, because a file that does not exist yet is a 404 that JMA's CDN
+  holds on to.
+- `map/<stamp>.json` is every station at one 10-minute step. Snow depth and
+  snowfall appear only in the files stamped on the hour, so the page reads two:
+  the newest, for temperature and wind, and the newest on-the-hour one.
+- `point/<code>/<date>_<hh>.json` is one station, three hours at a time.
+  Opening a resort fetches the nine files that cover its last 24 hours.
+- Every value is `[reading, quality]`. Only quality 0 and 1 are readings; a 0
+  with quality 6 is a gauge that is not reporting, and showing it as an empty sky
+  would be wrong. JMA switches the snow gauges off outside the winter, so for
+  much of the year the page says so instead.
+
+The feed numbers stations with five-digit codes of its own, unrelated to the
+`prec_no`/`block_no` pair the history uses. `jma_snowfall.py live` matches the
+two by name and position and writes `data/live.json`; `site.py` hands each
+resort's code to the page as `live` without knowing what it means.
+
+"Typical" is worked out by `site.py` (`normals()`) from the daily cache: for each
+day of the season, the 10th, 50th and 90th percentile of snow depth within three
+days of it across the last 20 complete seasons. That is about 70 KB in the page,
+against megabytes of daily files fetched to read one day out of each. The cache
+holds each day's deepest reading, so a live reading can sit a little under it.
+
 ## Adding a country
 
 `site.py` never opens a source-specific index or code table, so a second
@@ -122,6 +157,12 @@ country needs a fetcher and registry entries, not changes here.
 
 `station_id` need only be unique within a source — the daily filename is
 namespaced, so two services may number stations however they like.
+
+The live page is Japan-only. Its readings come from a JMA feed that
+`live-template.html` addresses by URL, and `data/live.json` is a JMA mapping.
+A resort without a `live` code is left out of that page, so a second country's
+resorts appear everywhere else and simply don't appear there — they would need
+a feed of their own, and a few lines in the template to read it.
 
 Two things are still Northern-hemisphere only. The season runs 1 Oct – 31 May
 and is defined in one place (`SEASON_MONTHS` in `site.py`, emitted into each
@@ -162,6 +203,15 @@ contributes 0.21% of all recorded snowfall and May 0.16%; the columns are there
 for the Alps and the Rockies, not for Japan.
 
 ## Known weak spots
+
+**The live feed is not a documented API.** It is what JMA's own AMeDAS map
+reads, found by looking, and JMA may change or withdraw it without notice. The
+page treats every value as possibly absent and says so when the feed stops
+answering; no other page depends on it. Snow depth is a gauge reading, and the
+new-snow figures are JMA's arithmetic on how it changes, so settling and melt
+keep them below what a snow board would show. And because the history stores
+each day's *deepest* reading, a live reading taken after the day's peak is
+compared against a slightly generous yardstick.
 
 **Shiga Kogen** borrows Nozawa Onsen's station, 750 m lower and across the ridge.
 There is no station on the plateau. Treat it as a placeholder or drop it from

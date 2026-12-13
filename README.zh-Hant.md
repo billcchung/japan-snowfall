@@ -24,6 +24,7 @@ python3 jma_snowfall.py fetch
 python3 jma_snowfall.py verify
 python3 jma_snowfall.py daily
 python3 jma_snowfall.py survey
+python3 jma_snowfall.py live
 python3 site.py build
 ```
 
@@ -38,16 +39,18 @@ python3 site.py build
 | `plan.html` | 多雪場行程規劃。為產生檔，請編輯 `plan-template.html`。 |
 | `trends.html` | 各雪場逐個雪季的變化。為產生檔，請編輯 `trends-template.html`。 |
 | `map.html` | 日本所有量測降雪的測站地圖。為產生檔，請編輯 `map-template.html`。 |
-| `*-template.html` | 四個頁面的標記。`/*__DATA__*/null`、`/*__GROUPS__*/null`、`/*__SEASON__*/null` 與 `/*__TOTAL__*/0` 是資料被填入的位置。 |
+| `live.html` | 目前的觀測值，與近幾個雪季的同一天對照。為產生檔，請編輯 `live-template.html`。 |
+| `*-template.html` | 五個頁面的標記。`/*__DATA__*/null`、`/*__GROUPS__*/null`、`/*__SEASON__*/null` 與 `/*__TOTAL__*/0` 是資料被填入的位置；即時頁面改用 `/*__ROSTER__*/null`（不含雪季紀錄的 `DATA`）與 `/*__NORMALS__*/null`。 |
 | `site.css`, `site.js` | 共用的樣式與行為：雪場選擇器、日期控制項、統計、逐日快取。每個頁面各自定義 `renderPage()`。 |
 | `i18n.js` | 語言偵測、切換按鈕、`T()`，以及用目前語言顯示雪場與月份名稱的輔助函式。每個頁面最先載入。 |
 | `locales/en.js`, `ja.js`, `zh-Hant.js` | 頁面顯示的所有文字，每種語言一份扁平的「鍵 → 文字」對照表，以英文為原文。 |
 | `i18n_check.py` | 三種語言內容不一致時會失敗。請見[語言](#語言)。 |
-| `jma_snowfall.py` | 日本的抓取程式：`discover`、`fetch`、`verify`、`daily`。只認得氣象廳。 |
+| `jma_snowfall.py` | 日本的抓取程式：`discover`、`fetch`、`verify`、`daily`、`survey`、`live`。只認得氣象廳。 |
 | `site.py` | `build`：把登錄表與 CSV 轉成 HTML。不認得任何氣象服務。 |
 | `data/*.csv` | 每個雪場一個檔案，每個雪季一列。為產生檔。 |
 | `data/daily/*.json` | 每個測站一個檔案，記錄每日新降雪與積雪深度。為產生檔，會快取。 |
 | `data/stations.json` | 全國每個記錄降雪的測站逐個雪季的降雪量，以及整個觀測網的座標。供地圖使用。 |
+| `data/live.json` | 每個測站在氣象廳即時 AMeDAS 資料中的代碼，鍵的格式與逐日快取相同。由 `live` 寫入。 |
 | `reference.json` | 雪場海拔，以及雪場宣稱的年降雪量。 |
 | `fixtures/niseko_kutchan.csv` | 手工謄寫的倶知安表格。`verify` 會拿抓取結果和它核對。 |
 | `seed_kutchan.py` | 把該 fixture 印到標準輸出：`python3 seed_kutchan.py > fixtures/niseko_kutchan.csv`。 |
@@ -63,6 +66,19 @@ python3 site.py build
 雪場名稱與雪場區域說明屬於資料，不是介面文字：放在 `resorts.json` 的 `names` 與 `reference.json` 的 `areas_i18n`，以 `ja` 和 `zh-Hant` 為鍵。沒有填的就顯示英文。測站名稱、都道府縣與假名都是氣象廳的日文，在各種語言下都原樣顯示，每個頁面標題下方的 `降雪の深さ…` 也一樣。地區標題（`Hokkaido`、`Tohoku` 等）放在語系檔的 `area.<名稱>`。
 
 要新增語言：把 `locales/en.js` 複製成 `locales/<code>.js` 並翻譯，在每個範本加入 `<script src="locales/<code>.js">`，把代碼加進 `i18n.js` 的 `LANGS` 與 `normalise()`，補上 `names` 與 `areas_i18n`；如果預設字型沒有該文字系統，也要在 `site.css` 加字型規則。
+
+## 即時頁面
+
+`live.html` 是唯一不只靠儲存庫資料運作的頁面。瀏覽器直接讀取氣象廳的 AMeDAS 資料 — 也就是氣象廳自己的 AMeDAS 地圖所用的檔案，並附有 `Access-Control-Allow-Origin: *` — 因此中間沒有伺服器，也沒有排程工作。開啟頁面就會看到最新的觀測，之後每分鐘檢查一次是否有新的觀測。
+
+- `latest_time.txt` 指出最新的觀測時間。讀取尚不存在的檔案會得到氣象廳 CDN 會保留的 404，所以頁面不自己推算時間，而是讀它。
+- `map/<stamp>.json` 是某個 10 分鐘時間點上所有測站的數值。積雪深度與降雪量只出現在整點的檔案裡，所以頁面會讀兩個：最新的一個（取氣溫與風速），以及最近一個整點的。
+- `point/<code>/<date>_<hh>.json` 是單一測站的 3 小時資料。打開一個雪場時，會取得涵蓋最近 24 小時的 9 個檔案。
+- 每個數值都是 `[讀數, 品質]`。只有品質 0 與 1 才算讀數；品質 6 的 0 表示積雪計沒有在觀測，把它顯示成沒有雪是錯的。氣象廳在冬季以外的時間會關閉積雪計，所以一年中的大部分時間，頁面會直接這樣說明。
+
+資料來源的測站使用自己的 5 位數代碼，與歷史資料用的 `prec_no`/`block_no` 毫無關係。`jma_snowfall.py live` 依名稱與位置把兩者配對，寫入 `data/live.json`；`site.py` 把每個雪場的代碼以 `live` 交給頁面，並不知道它的意義。
+
+「一般值」由 `site.py` 的 `normals()` 從逐日快取算出：雪季中的每一天，取該日前後 3 天內積雪深度的第 10、50、90 百分位，統計範圍為最近 20 個資料完整的雪季。這在頁面中約 70 KB，比起為了讀取每個測站的一天而下載整份逐日檔案（數 MB）小得多。快取記錄的是每天的最深讀數，所以即時讀數可能略低於它。
 
 ## 新增國家
 
@@ -92,6 +108,8 @@ python3 site.py build
 那些公布的數字是 11 月到 4 月的合計，所以網站上對得上的是 Nov–Apr 欄位的加總，而不是雪季總量。自從雪季擴大到 10 月到 5 月之後，只要 10 月或 5 月有下雪，兩者就會不同：2025/26 在 11 月到 4 月是 751 cm，整個雪季則是 752 cm。就所有日本雪場來看，10 月只占全部降雪紀錄的 0.21%，5 月占 0.16%，這兩欄是為阿爾卑斯山與洛磯山脈準備的，不是為日本。
 
 ## 已知弱點
+
+**即時資料並不是有公開規格的 API。** 它是氣象廳自己的 AMeDAS 地圖所讀取的資料，是找出來使用的，氣象廳可能在不預告的情況下更改或撤除。頁面把每個數值都視為可能缺漏，並在資料來源不回應時明白告知；其他頁面都不依賴它。積雪深度是積雪計的讀數，新降雪則是氣象廳根據它的變化推算而來，所以積雪沉降與融化會使它低於用雪板實測的數字。而且歷史紀錄存的是每天的*最深*讀數，所以在當天高峰之後讀到的數字，是拿去和一個略為寬鬆的標準比較。
 
 **志賀高原**借用了野澤溫泉的測站，那個測站比它低 750 m，而且在山脊的另一側。高原上沒有測站。請把它當作暫代值，或從 `resorts.json` 移除。
 

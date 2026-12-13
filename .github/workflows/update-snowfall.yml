@@ -58,6 +58,12 @@ jobs:
       - name: Survey every snow station
         run: python3 jma_snowfall.py survey
 
+      # One request: match each resort's station to its code in JMA's live
+      # AMeDAS feed, which the live page reads straight from the browser.
+      # Cheap enough to redo weekly, so a new resort needs no separate step.
+      - name: Map resorts to the live feed
+        run: python3 jma_snowfall.py live
+
       - name: Rebuild site
         run: python3 site.py build
 
@@ -68,7 +74,7 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A data index.html plan.html trends.html map.html station_index.json
+          git add -A data index.html plan.html trends.html map.html live.html station_index.json
           if git diff --staged --quiet; then
             echo "No change in the JMA figures."
           else
