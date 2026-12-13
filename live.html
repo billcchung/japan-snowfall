@@ -639,13 +639,15 @@ function svg24(pts, at){
     hrs.forEach(p => { if(p.depth != null) g += `<circle class="dep" cx="${f(X(p.ms))}" cy="${f(Yd(p.depth))}" r="2.5"/>`; });
   } else none(A);
 
-  // new snow in each hour, drawn over the hour it fell in
+  // New snow per hour. Each value is the hour ending at its stamp, but the bar is
+  // centred on the stamp like the depth and temperature points, so the hover
+  // guide and dot pass through it rather than landing beside it.
   const bmax = Math.max(1, Math.ceil(Math.max(0, ...hrs.map(p => p.s1 || 0))));
   const Yb = v => B.bot - v / bmax * B.h;
   frame(B, T("live.c.new"), 0, bmax, [0, bmax]);
   if(hrs.some(p => p.s1 != null)){
     const bw = iw / 24 * 0.7;
-    hrs.forEach(p => { if(p.s1) g += `<rect class="bar" x="${f(X(p.ms) - iw / 24 * 0.85)}" y="${f(Yb(p.s1))}" width="${f(bw)}" height="${f(B.bot - Yb(p.s1))}"/>`; });
+    hrs.forEach(p => { if(p.s1) g += `<rect class="bar" x="${f(X(p.ms) - bw / 2)}" y="${f(Yb(p.s1))}" width="${f(bw)}" height="${f(B.bot - Yb(p.s1))}"/>`; });
   } else none(B);
 
   // temperature, every 10 minutes
