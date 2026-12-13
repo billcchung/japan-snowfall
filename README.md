@@ -68,7 +68,7 @@ subset; both ignore resorts belonging to another source.
 | `data/*.csv` | One file per resort, one row per season. Generated. |
 | `data/daily/*.json` | Daily new snow and snow depth, one file per station. Generated, cached. |
 | `data/stations.json` | Season-by-season snowfall for every station in the country that records it, plus the whole network's coordinates. Feeds the map. |
-| `data/live.json` | Each station's code in JMA's live AMeDAS feed, keyed like the daily cache. Written by `live`. |
+| `data/live.json` | Each station's code, position and elevation in JMA's live AMeDAS feed, keyed like the daily cache. Written by `live`. |
 | `reference.json` | Resort elevations and claimed annual snowfall. |
 | `fixtures/niseko_kutchan.csv` | The hand-transcribed Kutchan table. `verify` checks the scrape against it. |
 | `seed_kutchan.py` | Prints that fixture to stdout: `python3 seed_kutchan.py > fixtures/niseko_kutchan.csv`. |
@@ -131,13 +131,26 @@ minute.
 The feed numbers stations with five-digit codes of its own, unrelated to the
 `prec_no`/`block_no` pair the history uses. `jma_snowfall.py live` matches the
 two by name and position and writes `data/live.json`; `site.py` hands each
-resort's code to the page as `live` without knowing what it means.
+resort's entry — code, position and elevation — to the page as `live` without
+knowing what it means. The position and elevation are there so a forecast can be
+asked for by place.
 
 "Typical" is worked out by `site.py` (`normals()`) from the daily cache: for each
 day of the season, the 10th, 50th and 90th percentile of snow depth within three
 days of it across the last 20 complete seasons. That is about 70 KB in the page,
 against megabytes of daily files fetched to read one day out of each. The cache
 holds each day's deepest reading, so a live reading can sit a little under it.
+
+The forecast is not JMA's. JMA's public forecast files carry weather, chance of
+precipitation and temperature by region, but no snowfall amounts, so the page
+asks Open-Meteo for JMA's own numerical model (`jma_seamless`) at each station's
+position and elevation — one request for every station, kept in the browser for
+an hour, and retried no more than every five minutes after a failure.
+Open-Meteo's free tier is for non-commercial use and asks for attribution
+(CC BY 4.0), which the page footer gives; a site with real traffic would need
+their paid plan or its own copy of the data. Only hours still ahead are summed,
+so what has already fallen today is not counted as forecast, and the model's odd
+small negative amount is clamped to zero.
 
 ## Adding a country
 
@@ -212,6 +225,17 @@ new-snow figures are JMA's arithmetic on how it changes, so settling and melt
 keep them below what a snow board would show. And because the history stores
 each day's *deepest* reading, a live reading taken after the day's peak is
 compared against a slightly generous yardstick.
+
+**Forecast snowfall runs low.** Checked against the daily record: for the 37
+resort stations over Dec–Feb 2025/26, JMA's model (`jma_seamless`, as archived
+by Open-Meteo's historical-forecast API) reported a median 0.45× of the snowfall
+each station measured — 0.16× at 能生 to 0.67× at 酸ケ湯 — while its day-by-day
+correlation with the station had a median of 0.76. ECMWF's IFS (`ecmwf_ifs025`)
+came out at 0.51× and 0.73. So the model finds the snowy days far better than
+it sizes them. The page shows the raw figures with that note beside them rather
+than scaling them by a factor that varies this much from station to station; if
+you want a calibrated figure the per-station ratios are the place to start, with
+the caveat that they come from one winter.
 
 **Shiga Kogen** borrows Nozawa Onsen's station, 750 m lower and across the ridge.
 There is no station on the plateau. Treat it as a placeholder or drop it from

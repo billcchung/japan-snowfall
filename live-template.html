@@ -100,11 +100,26 @@ table.cmp tr.detail:hover td{color:var(--mute)}
   color:var(--dim);font-weight:500;margin:0 0 8px
 }
 .detail h3 + .chart{margin-bottom:22px}
-/* The table is wider than a phone and scrolls sideways; keep the charts pinned
-   to the visible width (page padding 40px + cell padding 36px) rather than
-   making the reader chase them. */
+/* The table can be wider than its box (a phone, or a narrow window) and then
+   scrolls sideways; keep the charts pinned to the visible width rather than
+   making the reader chase them. Sized to the scroll box (less the cell's 36px
+   padding), not the viewport: a viewport-sized panel widens the table, which
+   is what it was meant to fit inside. */
 .dwrap{position:sticky;left:0;width:calc(100vw - 76px);max-width:100%}
+@supports (width:1cqw){
+  .tablewrap{container-type:inline-size}
+  .dwrap{width:calc(100cqw - 36px)}
+}
 .detail .verdict{margin:6px 0 0}
+.detail .verdict + h3{margin-top:22px}
+/* Forecast columns sit apart from the observed ones: they are a model's, not a gauge's. */
+table.cmp th.fc,table.cmp td.fc{border-left:1px solid var(--edge2);padding-left:16px}
+.chart .fbar{fill:var(--s3)}
+.chart .fband{fill:var(--s2);opacity:.25}
+.chart .ln.fmax{stroke:var(--down);stroke-width:1.6}
+.chart .ln.fmin{stroke:var(--up);stroke-width:1.6}
+.chart .fdot.fmax{fill:var(--down)}
+.chart .fdot.fmin{fill:var(--up)}
 .nodaily{font-family:var(--mono);font-size:12px;color:var(--dim);margin:0 0 18px}
 .verdict{
   font-family:var(--mono);font-size:12px;line-height:1.65;color:var(--mute);
@@ -256,13 +271,15 @@ const FEED = "https://www.jma.go.jp/bosai/amedas";
 const POLL_MS = 60000;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 // Resolved here because attachHover paints its dots with setAttribute("fill", ...).
-const COLOUR = {depth:css("--up"), snow:css("--ice"), temp:css("--down")};
+const COLOUR = {depth:css("--up"), snow:css("--ice"), temp:css("--down"), model:css("--s3")};
 // Column order; each key names a "live.col.<key>" heading.
-const COLS = ["name", "depth", "typ", "gap", "s1", "s6", "s24", "temp", "wind"];
-const UNITS = {depth:"cm", typ:"cm", gap:"cm", s1:"cm", s6:"cm", s24:"cm", temp:"\u00b0C", wind:"m/s"};
+const COLS = ["name", "depth", "typ", "gap", "s1", "s6", "s24", "temp", "wind", "fc"];
+const UNITS = {depth:"cm", typ:"cm", gap:"cm", s1:"cm", s6:"cm", s24:"cm", temp:"\u00b0C", wind:"m/s", fc:"cm"};
+const TIPS = {typ:"live.col.typ.tip", fc:"live.col.fc.tip"};
 const SORTS = {
   name:r => r.name.toLowerCase(), depth:r => r.depth, typ:r => r.typ && r.typ.p50,
   gap:r => r.gap, s1:r => r.s1, s6:r => r.s6, s24:r => r.s24, temp:r => r.temp, wind:r => r.wind,
+  fc:r => r.fc,
 };
 
 let feed = null;            // {at, snowAt, latest, hourly}: the observation on screen
@@ -333,6 +350,7 @@ async function poll(){
     polling = false;
   }
   if(changed) render(); else { paintStatus(); paintAlert(feed ? rowsNow() : []); }
+  loadForecast();
 }
 
 /* ---------- today against the record ---------- */
@@ -348,13 +366,14 @@ function typical(k){
 }
 
 function rowFor(k){
-  const d = DATA[k], h = feed.hourly && feed.hourly[d.live], l = feed.latest[d.live];
-  const depth = reading(h, "snow"), typ = typical(k);
+  const d = DATA[k], h = feed.hourly && feed.hourly[d.live.code], l = feed.latest[d.live.code];
+  const depth = reading(h, "snow"), typ = typical(k), ahead = fcFor(d.live.code);
   return {
     k, name:nameOf(k), area:areaLabel(d.area), areaKey:d.area, station:d.station, elev:d.station_m,
     depth, typ, gap: depth != null && typ ? depth - typ.p50 : null,
     s1:reading(h, "snow1h"), s6:reading(h, "snow6h"), s24:reading(h, "snow24h"),
     temp:reading(l, "temp"), wind:reading(l, "wind"), dir:reading(l, "windDirection"),
+    fc: ahead ? ahead.next : null,
   };
 }
 
@@ -408,6 +427,8 @@ function paintAlert(rows){
     msgs.push(T("live.alert.snow", {time:clock(feed.snowAt)}));
   else if(feed && rows.length && rows.every(r => r.depth == null && r.s24 == null))
     msgs.push(T("live.alert.gauges"));
+  if(fcFailure && !fc)
+    msgs.push(T("live.alert.forecast", {err:esc(fcFailure.message)}));
   const box = el("alert");
   box.hidden = !msgs.length;
   box.innerHTML = msgs.join("<br>");
@@ -445,6 +466,12 @@ function gapCell(r){
   return `<td${g === 0 ? ` class="z"` : ""}>${txt}</td>`;
 }
 
+function fcCell(r){
+  if(r.fc == null) return `<td class="fc na">\u2014</td>`;
+  const v = r.fc < 0.5 ? 0 : Math.round(r.fc);
+  return `<td class="fc${v === 0 ? " z" : ""}">${v}</td>`;
+}
+
 function rowHtml(r){
   const open = r.k === expanded;
   const where = esc(r.area) + " \u00b7 " + esc(r.station)
@@ -459,19 +486,21 @@ function rowHtml(r){
     + (r.temp == null ? `<td class="na">\u2014</td>` : `<td>${r.temp.toFixed(1)}</td>`)
     + (r.wind == null ? `<td class="na">\u2014</td>`
         : `<td>${r.wind.toFixed(1)}${dir ? `<span class="sub">${esc(dir)}</span>` : ""}</td>`)
+    + fcCell(r)
     + `</tr>`;
 }
 
 const detailHtml = () =>
   `<tr class="detail"><td class="detail" colspan="${COLS.length}"><div class="dwrap">`
   + `<h3>${T("live.d.h24")}</h3><div class="chart" id="c24"></div>`
+  + `<h3>${T("live.d.hfc")}</h3><div class="chart" id="cfc"></div><p class="verdict" id="vfc"></p>`
   + `<h3>${T("live.d.hseason")}</h3><div class="chart" id="cseason"></div>`
   + `<p class="verdict" id="vseason"></p></div></td></tr>`;
 
 function paintTable(rows){
   el("thead").innerHTML = "<tr>" + COLS.map(k =>
-    `<th scope="col"${k === sortBy ? ` aria-sort="${sortDir < 0 ? "descending" : "ascending"}"` : ""}>`
-    + `<button type="button" data-sort="${k}"${k === "typ" ? ` title="${esc(T("live.col.typ.tip"))}"` : ""}>`
+    `<th scope="col"${k === "fc" ? ` class="fc"` : ""}${k === sortBy ? ` aria-sort="${sortDir < 0 ? "descending" : "ascending"}"` : ""}>`
+    + `<button type="button" data-sort="${k}"${TIPS[k] ? ` title="${esc(T(TIPS[k]))}"` : ""}>`
     + `${T("live.col." + k)}</button>`
     + (UNITS[k] ? `<small>${UNITS[k]}</small>` : "") + `</th>`).join("") + "</tr>";
   el("tbody").innerHTML = rows.map(r => rowHtml(r) + (r.k === expanded ? detailHtml() : "")).join("")
@@ -493,6 +522,7 @@ function render(){
 
 function fillDetail(k){
   paintSeason(k);
+  paintFc(k);
   paint24(k);
 }
 
@@ -507,7 +537,7 @@ function paintSeason(k){
   if(!n) return say(T("live.s.nostation"));
   if(n.p50[o] == null) return say(T("live.s.thin"));
 
-  const depth = reading(feed.hourly && feed.hourly[DATA[k].live], "snow");
+  const depth = reading(feed.hourly && feed.hourly[DATA[k].live.code], "snow");
   const W = 760, H = 232, P = {l:50, r:16, t:14, b:28};
   const iw = W - P.l - P.r, ih = H - P.t - P.b;
   const maxv = Math.max(10, ...n.p90.filter(v => v != null), depth || 0) * 1.08;
@@ -651,7 +681,7 @@ async function paint24(k){
   const at = feed.at, say = msg => { const h = el("c24"); if(h) h.innerHTML = `<p class="nodaily">${msg}</p>`; };
   say(T("live.c.loading"));
   try{
-    const pts = await trace(DATA[k].live, at);
+    const pts = await trace(DATA[k].live.code, at);
     const host = el("c24");
     if(!host || expanded !== k || !feed || feed.at !== at) return;
     if(!pts.length) return say(T("live.c.none"));
@@ -661,6 +691,172 @@ async function paint24(k){
   }catch(e){
     if(expanded === k) say(T("live.c.fail", {err:esc(e.message)}));
   }
+}
+
+/* ---------- forecast ---------- */
+
+/* Not a JMA forecast: JMA's public forecast files carry weather, chance of
+   precipitation and temperature, but no snowfall amounts. This is JMA's own
+   numerical model, read at each station's position through Open-Meteo, which
+   allows cross-origin reads and answers for every station in one request.
+   Against last winter's station records it ran at about half the snowfall the
+   gauges recorded -- see README -- so the page says so beside every figure. */
+const FC_URL = "https://api.open-meteo.com/v1/forecast";
+const FC_TTL = 60 * 60e3;               // the models update every few hours
+const FC_RETRY = 5 * 60e3;              // after a failure, do not ask again every minute
+const FC_STORE = "japan-snowfall.forecast";
+let fc = null;                          // {at, key, byCode: {code: {t, snow, temp}}}
+let fcFailure = null, fcBusy = false, fcRetryAt = 0;
+
+async function loadForecast(){
+  if(fcBusy || Date.now() < fcRetryAt || (fc && Date.now() - fc.at < FC_TTL)) return;
+  fcBusy = true;
+  try{
+    const seen = {};
+    Object.keys(DATA).forEach(k => { const l = DATA[k].live; if(l) seen[l.code] = l; });
+    const locs = Object.values(seen);
+    if(!locs.length) return;
+    const key = locs.map(l => l.code).join(",");
+    let cached = null;
+    try{ cached = JSON.parse(localStorage.getItem(FC_STORE)); }catch(e){}
+    if(cached && cached.key === key && Date.now() - cached.at < FC_TTL) fc = cached;
+    else{
+      const res = await fetch(FC_URL + "?" + new URLSearchParams({
+        latitude:locs.map(l => l.lat).join(","), longitude:locs.map(l => l.lon).join(","),
+        elevation:locs.map(l => l.alt).join(","), hourly:"snowfall,temperature_2m",
+        models:"jma_seamless", timezone:"Asia/Tokyo", forecast_days:7}));
+      const body = await res.json().catch(() => null);
+      if(!res.ok) throw new Error(body && body.reason ? body.reason : "HTTP " + res.status);
+      const list = Array.isArray(body) ? body : [body];       // a single location comes back bare
+      const byCode = {};
+      locs.forEach((l, i) => {
+        const h = list[i] && list[i].hourly;
+        if(h) byCode[l.code] = {t:h.time, snow:h.snowfall, temp:h.temperature_2m};
+      });
+      fc = {at:Date.now(), key, byCode};
+      try{ localStorage.setItem(FC_STORE, JSON.stringify(fc)); }catch(e){}
+    }
+    fcFailure = null;
+  }catch(e){
+    fcFailure = e;
+    fcRetryAt = Date.now() + FC_RETRY;
+  }finally{
+    fcBusy = false;
+  }
+  if(feed) render();
+}
+
+/* Model hours are stamped in JST and each covers the hour before its stamp. The
+   72-hour total and the per-day figures count only hours still ahead, so what
+   has already fallen today is not passed off as forecast. */
+function fcFor(code){
+  const f = fc && fc.byCode[code];
+  if(!f) return null;
+  const t0 = Date.now(), now = jst(t0).slice(0, 16), until = jst(t0 + 72 * 3600e3).slice(0, 16);
+  const days = {};
+  let next = 0, ahead = 0;
+  f.t.forEach((t, i) => {
+    const date = t.slice(0, 10);
+    const d = days[date] || (days[date] = {date, snow:0, tmin:null, tmax:null});
+    const c = f.temp[i];
+    if(c != null){
+      d.tmin = d.tmin == null ? c : Math.min(d.tmin, c);
+      d.tmax = d.tmax == null ? c : Math.max(d.tmax, c);
+    }
+    if(t > now && f.snow[i] != null){
+      // The model now and then returns a small negative amount; snow cannot be negative.
+      const s = Math.max(0, f.snow[i]);
+      d.snow += s; ahead++;
+      if(t <= until) next += s;
+    }
+  });
+  const list = Object.values(days).filter(d => d.date >= now.slice(0, 10))
+    .sort((a, b) => a.date < b.date ? -1 : 1);
+  return ahead ? {next, days:list, today:now.slice(0, 10)} : null;
+}
+
+function svgFc(f){
+  const W = 760, H = 292, P = {l:50, r:16};
+  const iw = W - P.l - P.r, n = f.days.length, slot = iw / n;
+  const X = i => P.l + slot * (i + 0.5);
+  const A = {top:26, h:92}, B = {top:166, h:70};
+  [A, B].forEach(p => p.bot = p.top + p.h);
+  const fx = v => v.toFixed(1);
+  const short = new Intl.DateTimeFormat(I18N.lang, {weekday:"short", day:"numeric", timeZone:"UTC"});
+  const full = new Intl.DateTimeFormat(I18N.lang, {weekday:"short", month:"short", day:"numeric", timeZone:"UTC"});
+  const utc = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+  let g = "";
+
+  const frame = (p, title, lo, hi, labels) => {
+    g += `<text class="axis ptitle" x="${P.l}" y="${p.top - 9}">${esc(title)}</text>`;
+    labels.forEach(v => {
+      const y = p.bot - (v - lo) / (hi - lo) * p.h;
+      g += `<line class="grid" x1="${P.l}" y1="${fx(y)}" x2="${P.l + iw}" y2="${fx(y)}"/>`
+         + `<text class="axis" x="${P.l - 6}" y="${fx(y + 3)}" text-anchor="end">${v}</text>`;
+    });
+  };
+
+  // model snowfall per day: the bars are the point, the labels are for phones
+  const smax = Math.max(1, Math.ceil(Math.max(...f.days.map(d => d.snow))));
+  const Ys = v => A.bot - v / smax * A.h;
+  frame(A, T("live.f.snow"), 0, smax, [0, smax]);
+  f.days.forEach((d, i) => {
+    if(d.snow < 0.05) return;
+    g += `<rect class="fbar" x="${fx(X(i) - slot * 0.275)}" y="${fx(Ys(d.snow))}" width="${fx(slot * 0.55)}" height="${fx(A.bot - Ys(d.snow))}"/>`;
+    if(d.snow >= 0.5)
+      g += `<text class="axis" x="${fx(X(i))}" y="${fx(Ys(d.snow) - 4)}" text-anchor="middle">${d.snow < 10 ? d.snow.toFixed(1) : Math.round(d.snow)}</text>`;
+  });
+
+  // daily high and low, with the freezing line
+  const ok = f.days.flatMap((d, i) => d.tmin == null ? [] : [{i, lo:d.tmin, hi:d.tmax}]);
+  const tlo = Math.floor(Math.min(0, ...ok.map(d => d.lo)));
+  const thi = Math.max(tlo + 1, Math.ceil(Math.max(0, ...ok.map(d => d.hi))));
+  const Yt = v => B.bot - (v - tlo) / (thi - tlo) * B.h;
+  frame(B, T("live.f.temp"), tlo, thi, [...new Set([tlo, 0, thi])]);
+  if(ok.length){
+    const pts = (list, key) => list.map(d => fx(X(d.i)) + "," + fx(Yt(d[key]))).join(" ");
+    g += `<line class="zero" x1="${P.l}" y1="${fx(Yt(0))}" x2="${P.l + iw}" y2="${fx(Yt(0))}"/>`
+       + `<polygon class="fband" points="${pts(ok, "hi")} ${pts([...ok].reverse(), "lo")}"/>`
+       + `<polyline class="ln fmax" points="${pts(ok, "hi")}"/>`
+       + `<polyline class="ln fmin" points="${pts(ok, "lo")}"/>`;
+    ok.forEach(d => {
+      g += `<circle class="fdot fmax" cx="${fx(X(d.i))}" cy="${fx(Yt(d.hi))}" r="2.5"/>`
+         + `<circle class="fdot fmin" cx="${fx(X(d.i))}" cy="${fx(Yt(d.lo))}" r="2.5"/>`;
+    });
+  }
+  f.days.forEach((d, i) => {
+    g += `<text class="axis" x="${fx(X(i))}" y="${H - 8}" text-anchor="middle">${esc(short.format(utc(d.date)))}</text>`;
+  });
+
+  g += `<line class="guide" x1="0" y1="${A.top}" x2="0" y2="${B.bot}" opacity="0"/>`;
+  [0, 1, 2].forEach(() => { g += `<circle class="hit" r="3.5" opacity="0"/>`; });
+
+  const model = {W, at(xv){
+    const i = Math.max(0, Math.min(n - 1, Math.floor((xv - P.l) / slot)));
+    const d = f.days[i];
+    const rows = [{name:T("live.f.tip.snow"), colour:COLOUR.model, y:Ys(d.snow), value:d.snow.toFixed(1) + " cm"}];
+    if(d.tmax != null){
+      rows.push({name:T("live.f.tip.max"), colour:COLOUR.temp, y:Yt(d.tmax), value:d.tmax.toFixed(1) + " \u00b0C"});
+      rows.push({name:T("live.f.tip.min"), colour:COLOUR.depth, y:Yt(d.tmin), value:d.tmin.toFixed(1) + " \u00b0C"});
+    }
+    const label = full.format(utc(d.date));
+    return {x:X(i), rows, label: d.date === f.today ? T("live.f.tip.today", {date:label}) : label};
+  }};
+  return {model, svg:`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T("live.f.aria"))}">${g}</svg>`};
+}
+
+function paintFc(k){
+  const host = el("cfc"), note = el("vfc");
+  if(!host) return;
+  const say = msg => { host.innerHTML = `<p class="nodaily">${msg}</p>`; note.hidden = true; };
+  if(!fc) return say(fcFailure ? T("live.f.fail", {err:esc(fcFailure.message)}) : T("live.c.loading"));
+  const f = fcFor(DATA[k].live.code);
+  if(!f) return say(T("live.f.none"));
+  const chart = svgFc(f);
+  host.innerHTML = chart.svg;
+  attachHover(host, chart.model);
+  note.hidden = false;
+  note.innerHTML = T("live.f.note");
 }
 
 /* ---------- across Japan ---------- */
@@ -673,7 +869,7 @@ async function paintJapan(){
   if(!feed || feed.at !== at) return;
 
   const ours = {};
-  Object.keys(DATA).filter(k => DATA[k].live).forEach(k => (ours[DATA[k].live] ||= []).push(nameOf(k)));
+  Object.keys(DATA).filter(k => DATA[k].live).forEach(k => (ours[DATA[k].live.code] ||= []).push(nameOf(k)));
   const rows = [];
   let gauges = 0;
   for(const code in feed.hourly){

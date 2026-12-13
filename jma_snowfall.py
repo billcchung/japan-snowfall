@@ -700,7 +700,10 @@ def live():
 
     One request, for the station table. The page reads the feed itself, so
     nothing else is fetched here. Writes data/live.json, keyed like the daily
-    cache: {"jma-<prec>-<block>": "<live code>"}.
+    cache: {"jma-<prec>-<block>": {"code", "lat", "lon", "alt"}}. The position
+    and elevation are there because a forecast is asked for by place, and the
+    page has no other way to know where a station is without downloading the
+    whole station table.
     """
     index = load_index()
     table = json.loads(get(f"{AMEDAS}/const/amedastable.json"))
@@ -719,7 +722,10 @@ def live():
             bad.append(f"{resort}: no live station named {station_ja} within 1 km"
                        + (f" (nearest is {km:.1f} km away)" if code else ""))
             continue
-        out[f"jma-{st['prec_no']}-{st['block_no']}"] = code
+        lat, lon = where[code]
+        out[f"jma-{st['prec_no']}-{st['block_no']}"] = {
+            "code": code, "lat": round(lat, 4), "lon": round(lon, 4),
+            "alt": table[code]["alt"]}
     with open(LIVE, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, sort_keys=True)
     print(f"{len(out)} stations -> {LIVE}")

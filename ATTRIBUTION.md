@@ -15,6 +15,12 @@ page and never stored in this repository. Snow depth, new-snow depth over 1, 6
 and 24 hours, temperature and wind. The page reorders, filters and compares them
 with the history above, which is processing, and says so in its footer.
 
+**Forecasts** — Open-Meteo.com (https://open-meteo.com/), licensed CC BY 4.0,
+serving the output of JMA's numerical weather model (`jma_seamless`) at each
+station's position. Read by the visitor's browser on the live page and never
+stored in this repository. Open-Meteo's free API is for non-commercial use; a
+busier site would need their paid plan.
+
 **Resort elevations and claimed annual snowfall** — Powderhounds, "Japan ski
 resort statistics comparison". Used in `reference.json` for context only. The
 claimed figures are resort marketing numbers and are not observations; they are

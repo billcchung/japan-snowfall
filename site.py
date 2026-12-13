@@ -19,9 +19,10 @@ Required CSV columns per resort, one row per season:
 the daily cache is filed as data/daily/<source>-<station_id>.json, so two
 services may number their stations however they like.
 
-Optional: data/live.json maps "<source>-<station_id>" to whatever code the
-source's live feed uses for that station. It is passed to the live page
-untouched, which is the only place that knows what the code means.
+Optional: data/live.json maps "<source>-<station_id>" to whatever the source's
+live feed needs to find that station -- a code, a position, anything. It is
+passed to the live page untouched, which is the only place that knows what
+it means.
 """
 
 import csv
