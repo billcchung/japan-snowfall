@@ -99,7 +99,18 @@ table.cmp tr.detail:hover td{color:var(--mute)}
   font-family:var(--mono);font-size:10px;letter-spacing:.13em;text-transform:uppercase;
   color:var(--dim);font-weight:500;margin:0 0 8px
 }
-.detail h3 + .chart{margin-bottom:22px}
+.detail h3 + .chart,.hhead + .chart{margin-bottom:22px}
+.hhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}
+.hhead h3{margin:0}
+.range{display:flex;gap:2px}
+.range button{
+  font-family:var(--mono);font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+  background:none;color:var(--dim);border:1px solid transparent;border-radius:2px;
+  padding:3px 9px;cursor:pointer
+}
+.range button:hover{color:var(--ice)}
+.range button[aria-pressed=true]{color:var(--ice);border-color:var(--edge2)}
+.range button:focus-visible{outline:2px solid var(--s3);outline-offset:2px}
 /* The table can be wider than its box (a phone, or a narrow window) and then
    scrolls sideways; keep the charts pinned to the visible width rather than
    making the reader chase them. Sized to the scroll box (less the cell's 36px
@@ -184,8 +195,8 @@ table.cmp th.fc,table.cmp td.fc{border-left:1px solid var(--edge2);padding-left:
 }
 
 /* Wide tracking on small caps suits Latin letters, not CJK (see site.css). */
-html:lang(ja) :is(.status button,.controls label,.detail h3,.lists h3,.lists em,.chart .ptitle),
-html:lang(zh-Hant) :is(.status button,.controls label,.detail h3,.lists h3,.lists em,.chart .ptitle){
+html:lang(ja) :is(.status button,.controls label,.detail h3,.lists h3,.lists em,.chart .ptitle,.range button),
+html:lang(zh-Hant) :is(.status button,.controls label,.detail h3,.lists h3,.lists em,.chart .ptitle,.range button){
   letter-spacing:.04em
 }
 </style>
@@ -225,8 +236,8 @@ html:lang(zh-Hant) :is(.status button,.controls label,.detail h3,.lists h3,.list
 
 <section>
   <h2 data-i18n="c.resorts">Resorts</h2>
-  <p class="hint" data-i18n="live.hint">Click a resort for its last 24 hours and where today sits in the record.
-  <b>▲</b> and <b>▼</b> mark a depth above or below the middle 80% of the last seasons for
+  <p class="hint" data-i18n="live.hint">Click a resort for its recent history, its forecast and where today sits in
+  the record. <b>▲</b> and <b>▼</b> mark a depth above or below the middle 80% of the last seasons for
   this date.</p>
   <div class="controls">
     <label><span data-i18n="live.area">Area</span>
@@ -289,7 +300,9 @@ let areaFilter = "";
 let expanded = null;        // resort whose detail row is open
 let stations = null;        // JMA's station table, only for the nation-wide lists
 let polling = false;
-const traces = {};          // "code@time" -> promise of the last 24 hours
+const blocks = {};          // JMA file url -> promise of that 3-hour file, or null if JMA has none
+const RANGES = [1, 3, 7];   // days of history; JMA keeps about eight
+let span = 1;               // the range showing in the open resort
 
 const esc = s => String(s).replace(/[&<>"]/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -339,7 +352,7 @@ async function poll(){
       throw new Error("unexpected latest_time.txt");
     if(!feed || feed.at !== at){
       feed = await loadFeed(at);
-      for(const id in traces) if(!id.endsWith("@" + at)) delete traces[id];
+      for(const id in blocks) if(id.includes("@") && !id.endsWith("@" + at)) delete blocks[id];
       changed = true;
     }
     failure = null;
@@ -492,7 +505,10 @@ function rowHtml(r){
 
 const detailHtml = () =>
   `<tr class="detail"><td class="detail" colspan="${COLS.length}"><div class="dwrap">`
-  + `<h3>${T("live.d.h24")}</h3><div class="chart" id="c24"></div>`
+  + `<div class="hhead"><h3 id="hhist">${T("live.d.span." + span)}</h3>`
+  + `<div class="range" role="group" aria-label="${esc(T("live.span.aria"))}">`
+  + RANGES.map(n => `<button type="button" data-span="${n}" aria-pressed="${n === span}">${T("live.span." + n)}</button>`).join("")
+  + `</div></div><div class="chart" id="chist"></div>`
   + `<h3>${T("live.d.hfc")}</h3><div class="chart" id="cfc"></div><p class="verdict" id="vfc"></p>`
   + `<h3>${T("live.d.hseason")}</h3><div class="chart" id="cseason"></div>`
   + `<p class="verdict" id="vseason"></p></div></td></tr>`;
@@ -523,7 +539,7 @@ function render(){
 function fillDetail(k){
   paintSeason(k);
   paintFc(k);
-  paint24(k);
+  paintHistory(k);
 }
 
 /* Typical depth through the season, with today's reading placed on it. */
@@ -569,17 +585,31 @@ function paintSeason(k){
     + T("c.join") + T("live.s.legend");
 }
 
-/* The last 24 hours come from the station's own file, three hours at a time.
-   JST is a whole number of 3-hour blocks from UTC, so blocks can be walked in
-   epoch milliseconds. */
-async function loadTrace(code, at){
-  const end = Date.parse(at), start = end - 24 * 3600e3, block = 3 * 3600e3;
-  const urls = [];
-  for(let t = Math.floor(start / block) * block; t <= end; t += block){
+/* History comes from each station's own files, three hours at a time. JMA keeps
+   about eight days of them (checked: day 7 is there, day 9 is a 404), so 7 days
+   is the longest this page can show. JST is a whole number of 3-hour blocks from
+   UTC, so blocks can be walked in epoch milliseconds. A block before the newest
+   never changes, so it is fetched once per visit and shared between ranges; the
+   newest is fetched again with each observation. */
+function blockFile(url, current, at){
+  const id = current ? url + "@" + at : url;
+  if(!blocks[id]) blocks[id] = getJSON(url).catch(e => {
+    if(!/HTTP 404/.test(e.message)) delete blocks[id];     // only a 404 is final; retry the rest
+    return null;
+  });
+  return blocks[id];
+}
+
+async function loadHistory(code, at, days){
+  const end = Date.parse(at), start = end - days * 24 * 3600e3, step = 3 * 3600e3;
+  const newest = Math.floor(end / step) * step;
+  const jobs = [];
+  for(let t = Math.floor(start / step) * step; t <= end; t += step){
     const j = jst(t);
-    urls.push(`${FEED}/data/point/${code}/${j.slice(0,4)}${j.slice(5,7)}${j.slice(8,10)}_${j.slice(11,13)}.json`);
+    jobs.push(blockFile(`${FEED}/data/point/${code}/${j.slice(0,4)}${j.slice(5,7)}${j.slice(8,10)}_${j.slice(11,13)}.json`,
+                        t === newest, at));
   }
-  const parts = await Promise.all(urls.map(u => getJSON(u).catch(() => null)));
+  const parts = await Promise.all(jobs);
   if(parts.every(p => p === null)) throw new Error("no file for this station");
   const merged = Object.assign({}, ...parts.filter(Boolean));
   return Object.keys(merged).map(s => ({
@@ -590,23 +620,21 @@ async function loadTrace(code, at){
   }));
 }
 
-function trace(code, at){
-  const id = code + "@" + at;
-  if(!traces[id]) traces[id] = loadTrace(code, at).catch(e => { delete traces[id]; throw e; });
-  return traces[id];
-}
-
-function svg24(pts, at){
+function svgHist(pts, at, days){
   const W = 760, H = 310, P = {l:50, r:16};
-  const iw = W - P.l - P.r, end = Date.parse(at), start = end - 24 * 3600e3;
+  const iw = W - P.l - P.r, end = Date.parse(at), start = end - days * 24 * 3600e3;
   const X = ms => P.l + (ms - start) / (end - start) * iw;
   const A = {top:26, h:78}, B = {top:140, h:44}, C = {top:218, h:62};
   [A, B, C].forEach(p => p.bot = p.top + p.h);
   const f = v => v.toFixed(1);
   const hrs = pts.filter(p => p.ms % 3600e3 === 0);
-  // A mark every 6 hours of JST, which is not a multiple of 6 from UTC.
-  const six = 6 * 3600e3, off = 9 * 3600e3, ticks = [];
-  for(let t = Math.ceil((start + off) / six) * six - off; t <= end; t += six) ticks.push(t);
+  // A mark every 6, 12 or 24 hours depending on the range, placed on JST, which is
+  // not a multiple of any of those from UTC.
+  const step = (days === 1 ? 6 : days === 3 ? 12 : 24) * 3600e3, off = 9 * 3600e3, ticks = [];
+  for(let t = Math.ceil((start + off) / step) * step - off; t <= end; t += step) ticks.push(t);
+  const dayFmt = new Intl.DateTimeFormat(I18N.lang, {weekday:"short", day:"numeric", timeZone:"UTC"});
+  const fullFmt = new Intl.DateTimeFormat(I18N.lang, {weekday:"short", month:"short", day:"numeric", timeZone:"UTC"});
+  const utc = j => Date.UTC(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8, 10));   // a JST date, for Intl
   let g = "";
 
   const frame = (p, title, lo, hi, labels) => {
@@ -614,10 +642,13 @@ function svg24(pts, at){
     ticks.forEach(t => {
       g += `<line class="grid" x1="${f(X(t))}" y1="${p.top}" x2="${f(X(t))}" y2="${p.bot}"/>`;
     });
+    let last = Infinity;
     labels.forEach(v => {
       const y = p.bot - (v - lo) / (hi - lo) * p.h;
-      g += `<line class="grid" x1="${P.l}" y1="${f(y)}" x2="${P.l + iw}" y2="${f(y)}"/>`
-         + `<text class="axis" x="${P.l - 6}" y="${f(y + 3)}" text-anchor="end">${v}</text>`;
+      g += `<line class="grid" x1="${P.l}" y1="${f(y)}" x2="${P.l + iw}" y2="${f(y)}"/>`;
+      // A narrow range puts 0 and its neighbour a few pixels apart; keep the gridline, drop the crowding label.
+      if(Math.abs(y - last) >= 11) g += `<text class="axis" x="${P.l - 6}" y="${f(y + 3)}" text-anchor="end">${v}</text>`;
+      last = y;
     });
   };
   const none = p => { g += `<text class="axis" x="${P.l + iw / 2}" y="${f(p.top + p.h / 2)}" text-anchor="middle">${esc(T("live.c.empty"))}</text>`; };
@@ -627,7 +658,10 @@ function svg24(pts, at){
     return d ? `<path class="ln ${cls}" d="${d}"/>` : "";
   };
   ticks.forEach(t => {
-    g += `<text class="axis" x="${f(X(t))}" y="${H - 8}" text-anchor="middle">${jst(t).slice(11, 16)}</text>`;
+    const j = jst(t);
+    // Past a day the axis marks days, so midnight reads as a date rather than 00:00.
+    const label = days > 1 && j.slice(11, 13) === "00" ? dayFmt.format(utc(j)) : j.slice(11, 16);
+    g += `<text class="axis" x="${f(X(t))}" y="${H - 8}" text-anchor="middle">${esc(label)}</text>`;
   });
 
   // snow depth, read on the hour
@@ -636,7 +670,7 @@ function svg24(pts, at){
   frame(A, T("live.c.depth"), 0, dmax, [0, dmax]);
   if(hrs.some(p => p.depth != null)){
     g += path(hrs.map(p => p.depth == null ? null : [X(p.ms), Yd(p.depth)]), "depth");
-    hrs.forEach(p => { if(p.depth != null) g += `<circle class="dep" cx="${f(X(p.ms))}" cy="${f(Yd(p.depth))}" r="2.5"/>`; });
+    if(days <= 3) hrs.forEach(p => { if(p.depth != null) g += `<circle class="dep" cx="${f(X(p.ms))}" cy="${f(Yd(p.depth))}" r="2.5"/>`; });
   } else none(A);
 
   // New snow per hour. Each value is the hour ending at its stamp, but the bar is
@@ -646,7 +680,7 @@ function svg24(pts, at){
   const Yb = v => B.bot - v / bmax * B.h;
   frame(B, T("live.c.new"), 0, bmax, [0, bmax]);
   if(hrs.some(p => p.s1 != null)){
-    const bw = iw / 24 * 0.7;
+    const bw = iw / (days * 24) * 0.7;
     hrs.forEach(p => { if(p.s1) g += `<rect class="bar" x="${f(X(p.ms) - bw / 2)}" y="${f(Yb(p.s1))}" width="${f(bw)}" height="${f(B.bot - Yb(p.s1))}"/>`; });
   } else none(B);
 
@@ -672,26 +706,34 @@ function svg24(pts, at){
     if(p.s1 != null) rows.push({name:T("live.tip.new"), colour:COLOUR.snow, y:Yb(p.s1), value:p.s1 + " cm/h"});
     if(p.temp != null) rows.push({name:T("live.tip.temp"), colour:COLOUR.temp, y:Yt(p.temp), value:p.temp.toFixed(1) + " \u00b0C"});
     if(!rows.length) return null;
-    const j = jst(p.ms);
-    return {x:X(p.ms), rows,
-      label:T(j.slice(0, 10) === at.slice(0, 10) ? "live.tip.today" : "live.tip.yesterday", {time:j.slice(11, 16)})};
+    const j = jst(p.ms), time = j.slice(11, 16), day = j.slice(0, 10);
+    const label = day === at.slice(0, 10) ? T("live.tip.today", {time})
+      : day === jst(end - 864e5).slice(0, 10) ? T("live.tip.yesterday", {time})
+      : T("live.tip.day", {date:fullFmt.format(utc(j)), time});
+    return {x:X(p.ms), rows, label};
   }};
   return {model, svg:`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T("live.c.aria"))}">${g}</svg>`};
 }
 
-async function paint24(k){
-  const at = feed.at, say = msg => { const h = el("c24"); if(h) h.innerHTML = `<p class="nodaily">${msg}</p>`; };
+async function paintHistory(k){
+  const at = feed.at, days = span;
+  const say = msg => { const h = el("chist"); if(h) h.innerHTML = `<p class="nodaily">${msg}</p>`; };
+  const head = el("hhist");
+  if(head) head.textContent = T("live.d.span." + days);
+  document.querySelectorAll(".range button").forEach(b =>
+    b.setAttribute("aria-pressed", String(+b.dataset.span === days)));
   say(T("live.c.loading"));
   try{
-    const pts = await trace(DATA[k].live.code, at);
-    const host = el("c24");
-    if(!host || expanded !== k || !feed || feed.at !== at) return;
+    const pts = await loadHistory(DATA[k].live.code, at, days);
+    const host = el("chist");
+    // A slower earlier request must not paint over a newer choice.
+    if(!host || expanded !== k || !feed || feed.at !== at || span !== days) return;
     if(!pts.length) return say(T("live.c.none"));
-    const chart = svg24(pts, at);
+    const chart = svgHist(pts, at, days);
     host.innerHTML = chart.svg;
     attachHover(host, chart.model);
   }catch(e){
-    if(expanded === k) say(T("live.c.fail", {err:esc(e.message)}));
+    if(expanded === k && span === days) say(T("live.c.fail", {err:esc(e.message)}));
   }
 }
 
@@ -923,6 +965,12 @@ el("thead").onclick = e => {
   render();
 };
 el("tbody").onclick = e => {
+  const pick = e.target.closest("[data-span]");
+  if(pick){                       // the range buttons live inside the open detail row
+    span = +pick.dataset.span;
+    paintHistory(expanded);       // only the history chart changes; nothing else needs a repaint
+    return;
+  }
   const tr = e.target.closest("tr[data-k]");
   if(!tr) return;
   expanded = expanded === tr.dataset.k ? null : tr.dataset.k;

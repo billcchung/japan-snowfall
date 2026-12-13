@@ -121,8 +121,11 @@ minute.
 - `map/<stamp>.json` is every station at one 10-minute step. Snow depth and
   snowfall appear only in the files stamped on the hour, so the page reads two:
   the newest, for temperature and wind, and the newest on-the-hour one.
-- `point/<code>/<date>_<hh>.json` is one station, three hours at a time.
-  Opening a resort fetches the nine files that cover its last 24 hours.
+- `point/<code>/<date>_<hh>.json` is one station, three hours at a time. JMA keeps
+  about eight days of them (checked: 7 days back is there, 9 days back is a 404),
+  which caps the history chart at 7 days. Opening a resort fetches 9 files for
+  24 hours, 25 for 3 days or 57 for 7 days; a file older than the newest never
+  changes, so each is fetched once per visit and shared between ranges.
 - Every value is `[reading, quality]`. Only quality 0 and 1 are readings; a 0
   with quality 6 is a gauge that is not reporting, and showing it as an empty sky
   would be wrong. JMA switches the snow gauges off outside the winter, so for
