@@ -312,12 +312,14 @@ def monthly_amedas(prec_no, block_no):
     """
     years = amedas_years(prec_no, block_no)
     data = {}
+    failed = []
     for year in years:
         url = AMEDAS_URL.format(prec=prec_no, block=block_no, year=year)
         try:
-            html = get(url, tries=2)
+            html = get(url, tries=5)
         except Exception as e:
             sys.stderr.write(f"    {year}: {e}\n")
+            failed.append(year)
             continue
         if "降雪の深さ" not in html:
             continue
@@ -333,6 +335,13 @@ def monthly_amedas(prec_no, block_no):
         if any(v is not None for v in months):
             data[year] = months
         time.sleep(0.7)
+    # A season needs both of its calendar years, so one page that stays down
+    # drops the season on either side of it (a 502 on Aniai's 1988 once
+    # deleted 1987/88 and 1988/89 from the CSV and the run still went green).
+    # Raise instead, so fetch() keeps the last good CSV and fails the run.
+    if failed:
+        raise RuntimeError(
+            f"prec={prec_no} block={block_no}: could not fetch {failed}")
     if not data:
         raise RuntimeError(
             f"no snowfall rows for prec={prec_no} block={block_no}; "
@@ -527,6 +536,7 @@ def fetch(names):
         groups.setdefault((prec, station_ja), []).append(resort)
 
     unresolved = []
+    failed = []
     for (prec, station_ja), resorts in groups.items():
         who = "/".join(resorts)
         st = index.get(f"{prec}:{station_ja}")
@@ -547,6 +557,7 @@ def fetch(names):
             monthly, url = monthly_table(st["prec_no"], st["block_no"], st["kind"])
         except Exception as e:
             sys.stderr.write(f"{who}: {e}\n")
+            failed.append(f"{who}: {station_ja}: {e}")
             continue
         for resort in resorts:
             note = RESORTS[resort][2]
@@ -575,6 +586,11 @@ def fetch(names):
     if unresolved:
         sys.exit("\nunresolved stations (fix resorts.json):\n  "
                  + "\n  ".join(unresolved))
+    # A fetch that fails leaves that resort's last good CSV in place, so the
+    # data is stale rather than wrong. Still fail the run: the weekly retry
+    # should not depend on someone noticing a green workflow with a stderr line.
+    if failed:
+        sys.exit("\nfetch failed, last good CSV kept:\n  " + "\n  ".join(failed))
 
 
 # --------------------------------------------------------------------------
@@ -628,12 +644,13 @@ def survey(names=None):
     todo = [v for v in index.values() if v.get("snow") and v.get("lat") is not None]
     if names:
         todo = [v for v in todo if v["name_ja"] in names]
-    done, out = 0, []
+    done, out, failed = 0, [], []
     for st in todo:
         try:
             years = annual_snow(st["prec_no"], st["block_no"], st["kind"])
         except Exception as e:
             sys.stderr.write(f"{st['name_ja']}: {e}\n")
+            failed.append(f"{st['name_ja']}: {e}")
             continue
         # A station with a handful of years cannot be compared with one that
         # has fifty, so require a decade before it goes on the map.
@@ -657,6 +674,11 @@ def survey(names=None):
         if done % 25 == 0:
             print(f"  {done}/{len(todo)} stations")
         time.sleep(1.0)
+    # Writing now would publish a map with those stations missing, and the
+    # run would still be green. Keep the last good stations.json and fail.
+    if failed:
+        sys.exit("\nsurvey failed, stations.json not rewritten:\n  "
+                 + "\n  ".join(failed))
     def mean_cm(r):
         vals = [v for v in r["snow"] if v is not None]
         return sum(vals) / len(vals)
