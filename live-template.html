@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-i18n="live.title">Live — snow depth and new snow at Japanese ski resorts, right now</title>
-<meta name="description" data-i18n-attrs="content:live.desc" content="What each Japanese ski resort's official weather station is reading right now: snow depth, new snow over the last hour, six hours and day, and how today's depth compares with the same date in recent seasons.">
+<meta name="description" data-i18n-attrs="content:live.desc" content="What Japanese ski resorts report from their own mountains, set beside what the nearest JMA weather station reads in the valley: snow depth, new snow, temperature and a model forecast, right now.">
 <meta name="color-scheme" content="dark">
 <meta property="og:title" data-i18n-attrs="content:live.title" content="Live — snow depth and new snow at Japanese ski resorts, right now">
-<meta property="og:description" data-i18n-attrs="content:live.ogdesc" content="Current JMA station readings for every resort, set against the same date in recent seasons.">
+<meta property="og:description" data-i18n-attrs="content:live.ogdesc" content="Resort-reported snow depth and new snow where resorts publish it, JMA station readings for every resort, and a forecast at mid-mountain height.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23080C12'/%3E%3Crect x='5' y='7' width='22' height='4' fill='%231C3D5C'/%3E%3Crect x='5' y='13' width='22' height='4' fill='%234A6FC4'/%3E%3Crect x='5' y='19' width='22' height='4' fill='%23B4348C'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -49,7 +49,7 @@
 /* ---------- resort table ---------- */
 .tablewrap{width:100%;overflow-x:auto}
 table.cmp{border-collapse:collapse;font-family:var(--mono);font-size:12px;
-  width:100%;min-width:760px}
+  width:100%;min-width:900px}
 table.cmp th{
   font-weight:500;color:var(--dim);font-size:10px;letter-spacing:.12em;
   text-transform:uppercase;padding:0 10px 10px;text-align:right;white-space:nowrap;
@@ -125,6 +125,29 @@ table.cmp tr.detail:hover td{color:var(--mute)}
 .detail .verdict + h3{margin-top:22px}
 /* Forecast columns sit apart from the observed ones: they are a model's, not a gauge's. */
 table.cmp th.fc,table.cmp td.fc{border-left:1px solid var(--edge2);padding-left:16px}
+/* Column groups: where each set of figures comes from. */
+table.cmp th.g,table.cmp td.g{border-left:1px solid var(--edge2);padding-left:16px}
+table.cmp tr.grp th{
+  padding:0 10px 7px;text-align:left;font-size:9px;letter-spacing:.1em;
+  border-bottom:1px solid var(--edge)
+}
+table.cmp tr.grp th:first-child{border-bottom:0;padding:0}
+table.cmp tr.grp th.g,table.cmp tr.grp th.fc{padding-left:16px}
+table.cmp td.rep{color:var(--ice)}
+table.cmp td.rep .sub{color:var(--s3)}
+table.cmp td.rep.z{color:var(--dim)}
+table.cmp td.stn,table.cmp td.big.stn{color:var(--mute)}
+.rcard{margin:0 0 20px}
+.rcard dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 20px;margin:0;
+  font-family:var(--mono);font-size:12px}
+.rcard dt{color:var(--dim);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding-top:1px}
+.rcard dd{margin:0;color:var(--mute);font-variant-numeric:tabular-nums}
+.rcard dd b{color:var(--ice);font-weight:600}
+.rcard dd small{font-size:11px;color:var(--dim)}
+.rcard a{color:var(--s3)}
+.rcard .verdict{margin-top:12px}
+.gsrc{font-family:var(--mono);font-size:10px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--s3);margin:0 0 12px;padding-top:16px;border-top:1px solid var(--edge)}
 .chart .fbar{fill:var(--s3)}
 .chart .fband{fill:var(--s2);opacity:.25}
 .chart .ln.fmax{stroke:var(--down);stroke-width:1.6}
@@ -205,12 +228,12 @@ html:lang(zh-Hant) :is(.status button,.controls label,.detail h3,.lists h3,.list
 <div class="wrap">
 
 <header>
-  <p class="kicker" data-i18n="live.kicker">Japan Meteorological Agency · AMeDAS, every 10 minutes</p>
+  <p class="kicker" data-i18n="live.kicker">Resort reports · JMA AMeDAS, every 10 minutes</p>
   <h1><span data-i18n="live.h1">Snow right now</span>
     <span class="ja">アメダス最新観測</span></h1>
-  <p class="lede" data-i18n="live.lede">What each resort's official weather station is reading at this moment —
-  <b>how deep the snow lies</b>, how much has fallen in the last hour, six hours and day, and how
-  today's depth compares with the same date in recent seasons.</p>
+  <p class="lede" data-i18n="live.lede">What each resort says is on its mountain, beside what the nearest official JMA
+  weather station — in the valley town — is reading at this moment: <b>how deep the snow lies</b>, how much has
+  fallen, and how today's depth compares with the same date in recent seasons.</p>
 </header>
 
 <nav class="pages" data-i18n-attrs="aria-label:nav.label" aria-label="Pages">
@@ -230,15 +253,16 @@ html:lang(zh-Hant) :is(.status button,.controls label,.detail h3,.lists h3,.list
 
 <section>
   <h2 data-i18n="live.h2.now">Right now</h2>
-  <p class="hint" data-i18n="live.nowhint">Across the resort stations below.</p>
+  <p class="hint" data-i18n="live.nowhint">Across the JMA stations nearest the resorts below.</p>
   <dl class="stats" id="stats"></dl>
 </section>
 
 <section>
   <h2 data-i18n="c.resorts">Resorts</h2>
-  <p class="hint" data-i18n="live.hint">Click a resort for its recent history, its forecast and where today sits in
-  the record. <b>▲</b> and <b>▼</b> mark a depth above or below the middle 80% of the last seasons for
-  this date.</p>
+  <p class="hint" data-i18n="live.hint">The <b>resort report</b> columns show what each resort itself publishes, and the JMA
+  station where it publishes nothing usable; the small label under each figure says which. Click a resort for the full
+  report, its recent history, its forecast and where today sits in the record. <b>▲</b> and <b>▼</b> mark a station
+  depth above or below the middle 80% of the last seasons for this date.</p>
   <div class="controls">
     <label><span data-i18n="live.area">Area</span>
       <select id="area" data-i18n-attrs="aria-label:live.areaAria" aria-label="Filter by area"></select></label>
@@ -284,18 +308,29 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 // Resolved here because attachHover paints its dots with setAttribute("fill", ...).
 const COLOUR = {depth:css("--up"), snow:css("--ice"), temp:css("--down"), model:css("--s3")};
 // Column order; each key names a "live.col.<key>" heading.
-const COLS = ["name", "depth", "typ", "gap", "s1", "s6", "s24", "temp", "wind", "fc"];
-const UNITS = {depth:"cm", typ:"cm", gap:"cm", s1:"cm", s6:"cm", s24:"cm", temp:"\u00b0C", wind:"m/s", fc:"cm"};
-const TIPS = {typ:"live.col.typ.tip", fc:"live.col.fc.tip"};
+const COLS = ["name", "depth", "s24", "temp", "gdepth", "typ", "gap", "s1", "s6", "wind", "fc"];
+// Left to right: what the resort reports (the station where it says nothing), what the JMA station
+// reads, then the model. Each entry: first column, how many columns, heading key.
+const GROUP_HEAD = [["name", 1, ""], ["depth", 3, "live.grp.rep"], ["gdepth", 6, "live.grp.gauge"], ["fc", 1, "live.grp.model"]];
+const GROUP_START = new Set(["depth", "gdepth"]);
+const UNITS = {depth:"cm", s24:"cm", temp:"\u00b0C", gdepth:"cm", typ:"cm", gap:"cm", s1:"cm", s6:"cm", wind:"m/s", fc:"cm"};
+const TIPS = {depth:"live.col.rep.tip", s24:"live.col.rep.tip", temp:"live.col.rep.tip",
+  typ:"live.col.typ.tip", fc:"live.col.fc.tip"};
+/* A cell that can hold base and top sorts by its lead figure (see shownOf). */
 const SORTS = {
-  name:r => r.name.toLowerCase(), depth:r => r.depth, typ:r => r.typ && r.typ.p50,
-  gap:r => r.gap, s1:r => r.s1, s6:r => r.s6, s24:r => r.s24, temp:r => r.temp, wind:r => r.wind,
-  fc:r => r.fc,
+  name:r => r.name.toLowerCase(), depth:r => r.sd && r.sd.lead, s24:r => r.sn && r.sn.lead, temp:r => r.st && r.st.lead,
+  gdepth:r => r.depth, typ:r => r.typ && r.typ.p50, gap:r => r.gap,
+  s1:r => r.s1, s6:r => r.s6, wind:r => r.wind, fc:r => r.fc,
 };
+// The resorts' own reports, rebuilt a few times a day by resort_reports.py onto the data branch.
+const REPORTS_URL = "https://raw.githubusercontent.com/billcchung/japan-snowfall/data/resort-reports.json";
+const REPORT_TTL = 15 * 60e3;              // how often this page asks again
+const REPORT_STALE = 30 * 3600e3;          // a stamped report older than this is yesterday's
+const REPORT_STALE_UNSTAMPED = 72 * 3600e3; // no stamp: age is only when the figures last changed
 
 let feed = null;            // {at, snowAt, latest, hourly}: the observation on screen
 let failure = null;         // the last poll's error, cleared by the next good one
-let sortBy = "depth", sortDir = -1;
+let sortBy = "gdepth", sortDir = -1;
 let areaFilter = "";
 let expanded = null;        // resort whose detail row is open
 let stations = null;        // JMA's station table, only for the nation-wide lists
@@ -303,6 +338,8 @@ let polling = false;
 const blocks = {};          // JMA file url -> promise of that 3-hour file, or null if JMA has none
 const RANGES = [1, 3, 7];   // days of history; JMA keeps about eight
 let span = 1;               // the range showing in the open resort
+let reports = null;         // {resorts: {key: report}}: what each resort publishes about itself
+let reportsFailure = null, reportsAt = 0, reportsBusy = false;
 
 const esc = s => String(s).replace(/[&<>"]/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -364,6 +401,7 @@ async function poll(){
   }
   if(changed) render(); else { paintStatus(); paintAlert(feed ? rowsNow() : []); }
   loadForecast();
+  loadReports();
 }
 
 /* ---------- today against the record ---------- */
@@ -378,15 +416,58 @@ function typical(k){
   return n && n.p50[o] != null ? {p10:n.p10[o], p50:n.p50[o], p90:n.p90[o]} : null;
 }
 
+const POS_ORDER = ["base", "mid", "site", "top"];   // lowest first, the order they are printed in
+
+/* The resort's report, unless it is too old to be today's. A page that states a time
+   is judged by it; one that does not is judged by when its figures last changed,
+   which is only a proxy, so it gets more slack. */
+function reportFor(k){
+  const r = reports && reports.resorts && reports.resorts[k];
+  if(!r) return {rep:null, stale:null};
+  const at = r.updated || r.changed;
+  const old = at && Date.now() - Date.parse(at) > (r.updated ? REPORT_STALE : REPORT_STALE_UNSTAMPED);
+  return old ? {rep:null, stale:r} : {rep:r, stale:null};
+}
+
+/* One cell's content: the resort's figures where it gave some, else the station's.
+   `lead` is what the column sorts by: the highest position's figure (the one that is
+   skied), or the deepest for depth. */
+function shownOf(rep, field, station){
+  const v = rep && rep[field], have = v ? POS_ORDER.filter(p => v[p] != null) : [];
+  if(have.length)
+    return {src:"resort", vals:v, pos:have,
+      lead: field === "temp" ? v[have[have.length - 1]] : Math.max(...have.map(p => v[p]))};
+  return station == null ? null : {src:"station", vals:{station}, pos:["station"], lead:station};
+}
+
+/* The forecast is read where the resort is, at mid-mountain height, when that is
+   known (reference.json gives position and both elevations); otherwise at the JMA
+   station, which is the region's figure. */
+const fcId = k => DATA[k].site ? k : DATA[k].live.code;
+function fcLocs(){
+  const out = {};
+  Object.keys(DATA).forEach(k => {
+    const d = DATA[k];
+    if(!d.live) return;
+    out[fcId(k)] = d.site ? {lat:d.site.lat, lon:d.site.lon, alt:d.site.mid}
+                          : {lat:d.live.lat, lon:d.live.lon, alt:d.live.alt};
+  });
+  return out;
+}
+
 function rowFor(k){
   const d = DATA[k], h = feed.hourly && feed.hourly[d.live.code], l = feed.latest[d.live.code];
-  const depth = reading(h, "snow"), typ = typical(k), ahead = fcFor(d.live.code);
+  const depth = reading(h, "snow"), typ = typical(k), ahead = fcFor(fcId(k));
+  const s24 = reading(h, "snow24h"), temp = reading(l, "temp");
+  const {rep, stale} = reportFor(k);
   return {
     k, name:nameOf(k), area:areaLabel(d.area), areaKey:d.area, station:d.station, elev:d.station_m,
     depth, typ, gap: depth != null && typ ? depth - typ.p50 : null,
-    s1:reading(h, "snow1h"), s6:reading(h, "snow6h"), s24:reading(h, "snow24h"),
-    temp:reading(l, "temp"), wind:reading(l, "wind"), dir:reading(l, "windDirection"),
-    fc: ahead ? ahead.next : null,
+    s1:reading(h, "snow1h"), s6:reading(h, "snow6h"), s24,
+    temp, wind:reading(l, "wind"), dir:reading(l, "windDirection"),
+    rep, stale,
+    sd:shownOf(rep, "depth", depth), sn:shownOf(rep, "new24", s24), st:shownOf(rep, "temp", temp),
+    fc: ahead ? ahead.next : null, fcAt: d.site ? d.site.mid : null,
   };
 }
 
@@ -442,6 +523,8 @@ function paintAlert(rows){
     msgs.push(T("live.alert.gauges"));
   if(fcFailure && !fc)
     msgs.push(T("live.alert.forecast", {err:esc(fcFailure.message)}));
+  if(reportsFailure && !reports)
+    msgs.push(T("live.alert.reports", {err:esc(reportsFailure.message)}));
   const box = el("alert");
   box.hidden = !msgs.length;
   box.innerHTML = msgs.join("<br>");
@@ -479,10 +562,29 @@ function gapCell(r){
   return `<td${g === 0 ? ` class="z"` : ""}>${txt}</td>`;
 }
 
+const num1 = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
+
+/* A cell holding what the resort reports, or else the station's reading. The small
+   line says which: for the resort's own figures where on the mountain and when. */
+function shownCell(r, d, cls, stationText, withTime){
+  if(!d) return `<td class="na${cls}">\u2014</td>`;
+  const zero = d.lead === 0 ? " z" : "";
+  if(d.src === "station")
+    return `<td class="stn${cls}${zero}" title="${esc(T("live.tip.gauge"))}">${num1(d.lead)}`
+      + `<span class="sub">${esc(T("live.src.gauge"))}</span></td>`;
+  const stamp = r.rep.updated ? clock(r.rep.updated) : "";
+  const where = d.pos.length === 1 && d.pos[0] === "site"
+    ? T("live.pos.site") : d.pos.map(p => T("live.pos." + p)).join(" / ");
+  const tip = T("live.tip.rep", {time:stamp ? stamp + " JST" : T("live.rep.notime"), gauge:stationText});
+  return `<td class="rep${cls}${zero}" title="${esc(tip)}">${d.pos.map(p => num1(d.vals[p])).join(" / ")}`
+    + `<span class="sub">${esc(where)}${withTime && stamp ? " \u00b7 " + stamp : ""}</span></td>`;
+}
+
 function fcCell(r){
   if(r.fc == null) return `<td class="fc na">\u2014</td>`;
   const v = r.fc < 0.5 ? 0 : Math.round(r.fc);
-  return `<td class="fc${v === 0 ? " z" : ""}">${v}</td>`;
+  const at = r.fcAt != null ? T("live.fc.at.site", {m:r.fcAt}) : T("live.src.gauge");
+  return `<td class="fc${v === 0 ? " z" : ""}">${v}<span class="sub">${esc(at)}</span></td>`;
 }
 
 function rowHtml(r){
@@ -490,36 +592,47 @@ function rowHtml(r){
   const where = esc(r.area) + " \u00b7 " + esc(r.station)
     + (r.elev != null ? " " + Math.round(r.elev) + " m" : "");
   const dir = r.dir != null && r.dir >= 0 && r.dir <= 16 ? T("live.dir." + r.dir) : "";
+  const said = (v, unit) => v == null ? "\u2014" : num1(v) + " " + unit;     // the station's, for the tooltip
   return `<tr data-k="${r.k}"${open ? ` class="open"` : ""}>`
     + `<td class="who"><button type="button" aria-expanded="${open}">${esc(r.name)}</button>`
     + `<span class="sub">${where}</span></td>`
-    + (r.depth == null ? `<td class="big na">\u2014</td>` : `<td class="big">${r.depth}</td>`)
+    + shownCell(r, r.sd, " big g", said(r.depth, "cm"), true)
+    + shownCell(r, r.sn, "", said(r.s24, "cm"))
+    + shownCell(r, r.st, "", said(r.temp, "\u00b0C"))
+    + (r.depth == null ? `<td class="na g">\u2014</td>` : `<td class="g">${r.depth}</td>`)
     + (r.typ ? `<td>${r.typ.p50}</td>` : `<td class="na">\u2014</td>`)
-    + gapCell(r) + snowCell(r.s1) + snowCell(r.s6) + snowCell(r.s24)
-    + (r.temp == null ? `<td class="na">\u2014</td>` : `<td>${r.temp.toFixed(1)}</td>`)
+    + gapCell(r) + snowCell(r.s1) + snowCell(r.s6)
     + (r.wind == null ? `<td class="na">\u2014</td>`
         : `<td>${r.wind.toFixed(1)}${dir ? `<span class="sub">${esc(dir)}</span>` : ""}</td>`)
     + fcCell(r)
     + `</tr>`;
 }
 
-const detailHtml = () =>
+const forecastWhere = k => DATA[k].site ? T("live.f.at.site", {m:DATA[k].site.mid}) : T("live.f.at.gauge");
+
+const detailHtml = r =>
   `<tr class="detail"><td class="detail" colspan="${COLS.length}"><div class="dwrap">`
+  + reportHtml(r)
   + `<div class="hhead"><h3 id="hhist">${T("live.d.span." + span)}</h3>`
   + `<div class="range" role="group" aria-label="${esc(T("live.span.aria"))}">`
   + RANGES.map(n => `<button type="button" data-span="${n}" aria-pressed="${n === span}">${T("live.span." + n)}</button>`).join("")
   + `</div></div><div class="chart" id="chist"></div>`
-  + `<h3>${T("live.d.hfc")}</h3><div class="chart" id="cfc"></div><p class="verdict" id="vfc"></p>`
+  + `<h3>${T("live.d.hfc")} \u00b7 ${esc(forecastWhere(r.k))}</h3><div class="chart" id="cfc"></div><p class="verdict" id="vfc"></p>`
   + `<h3>${T("live.d.hseason")}</h3><div class="chart" id="cseason"></div>`
   + `<p class="verdict" id="vseason"></p></div></td></tr>`;
 
 function paintTable(rows){
-  el("thead").innerHTML = "<tr>" + COLS.map(k =>
-    `<th scope="col"${k === "fc" ? ` class="fc"` : ""}${k === sortBy ? ` aria-sort="${sortDir < 0 ? "descending" : "ascending"}"` : ""}>`
-    + `<button type="button" data-sort="${k}"${TIPS[k] ? ` title="${esc(T(TIPS[k]))}"` : ""}>`
-    + `${T("live.col." + k)}</button>`
-    + (UNITS[k] ? `<small>${UNITS[k]}</small>` : "") + `</th>`).join("") + "</tr>";
-  el("tbody").innerHTML = rows.map(r => rowHtml(r) + (r.k === expanded ? detailHtml() : "")).join("")
+  const groups = GROUP_HEAD.map(([k, n, key]) =>
+    `<th${n > 1 ? ` colspan="${n}" scope="colgroup"` : ""}${k === "fc" ? ` class="fc"` : GROUP_START.has(k) ? ` class="g"` : ""}>`
+    + `${key ? esc(T(key)) : ""}</th>`).join("");
+  el("thead").innerHTML = `<tr class="grp">${groups}</tr><tr>` + COLS.map(k => {
+    const cls = k === "fc" ? "fc" : GROUP_START.has(k) ? "g" : "";
+    return `<th scope="col"${cls ? ` class="${cls}"` : ""}${k === sortBy ? ` aria-sort="${sortDir < 0 ? "descending" : "ascending"}"` : ""}>`
+      + `<button type="button" data-sort="${k}"${TIPS[k] ? ` title="${esc(T(TIPS[k]))}"` : ""}>`
+      + `${T("live.col." + k)}</button>`
+      + (UNITS[k] ? `<small>${UNITS[k]}</small>` : "") + `</th>`;
+  }).join("") + "</tr>";
+  el("tbody").innerHTML = rows.map(r => rowHtml(r) + (r.k === expanded ? detailHtml(r) : "")).join("")
     || `<tr><td colspan="${COLS.length}" class="na">${T("live.noResorts")}</td></tr>`;
   if(rows.some(r => r.k === expanded)) fillDetail(expanded);
 }
@@ -749,35 +862,33 @@ const FC_URL = "https://api.open-meteo.com/v1/forecast";
 const FC_TTL = 60 * 60e3;               // the models update every few hours
 const FC_RETRY = 5 * 60e3;              // after a failure, do not ask again every minute
 const FC_STORE = "japan-snowfall.forecast";
-let fc = null;                          // {at, key, byCode: {code: {t, snow, temp}}}
+let fc = null;                          // {at, key, byId: {id: {t, snow, temp}}}; id is a resort key or a station code
 let fcFailure = null, fcBusy = false, fcRetryAt = 0;
 
 async function loadForecast(){
   if(fcBusy || Date.now() < fcRetryAt || (fc && Date.now() - fc.at < FC_TTL)) return;
   fcBusy = true;
   try{
-    const seen = {};
-    Object.keys(DATA).forEach(k => { const l = DATA[k].live; if(l) seen[l.code] = l; });
-    const locs = Object.values(seen);
-    if(!locs.length) return;
-    const key = locs.map(l => l.code).join(",");
+    const locs = fcLocs(), ids = Object.keys(locs);
+    if(!ids.length) return;
+    const key = ids.map(id => id + "@" + locs[id].alt).join(",");
     let cached = null;
     try{ cached = JSON.parse(localStorage.getItem(FC_STORE)); }catch(e){}
     if(cached && cached.key === key && Date.now() - cached.at < FC_TTL) fc = cached;
     else{
       const res = await fetch(FC_URL + "?" + new URLSearchParams({
-        latitude:locs.map(l => l.lat).join(","), longitude:locs.map(l => l.lon).join(","),
-        elevation:locs.map(l => l.alt).join(","), hourly:"snowfall,temperature_2m",
+        latitude:ids.map(id => locs[id].lat).join(","), longitude:ids.map(id => locs[id].lon).join(","),
+        elevation:ids.map(id => locs[id].alt).join(","), hourly:"snowfall,temperature_2m",
         models:"jma_seamless", timezone:"Asia/Tokyo", forecast_days:7}));
       const body = await res.json().catch(() => null);
       if(!res.ok) throw new Error(body && body.reason ? body.reason : "HTTP " + res.status);
       const list = Array.isArray(body) ? body : [body];       // a single location comes back bare
-      const byCode = {};
-      locs.forEach((l, i) => {
+      const byId = {};
+      ids.forEach((id, i) => {
         const h = list[i] && list[i].hourly;
-        if(h) byCode[l.code] = {t:h.time, snow:h.snowfall, temp:h.temperature_2m};
+        if(h) byId[id] = {t:h.time, snow:h.snowfall, temp:h.temperature_2m};
       });
-      fc = {at:Date.now(), key, byCode};
+      fc = {at:Date.now(), key, byId};
       try{ localStorage.setItem(FC_STORE, JSON.stringify(fc)); }catch(e){}
     }
     fcFailure = null;
@@ -793,8 +904,8 @@ async function loadForecast(){
 /* Model hours are stamped in JST and each covers the hour before its stamp. The
    72-hour total and the per-day figures count only hours still ahead, so what
    has already fallen today is not passed off as forecast. */
-function fcFor(code){
-  const f = fc && fc.byCode[code];
+function fcFor(id){
+  const f = fc && fc.byId[id];
   if(!f) return null;
   const t0 = Date.now(), now = jst(t0).slice(0, 16), until = jst(t0 + 72 * 3600e3).slice(0, 16);
   const days = {};
@@ -894,13 +1005,70 @@ function paintFc(k){
   if(!host) return;
   const say = msg => { host.innerHTML = `<p class="nodaily">${msg}</p>`; note.hidden = true; };
   if(!fc) return say(fcFailure ? T("live.f.fail", {err:esc(fcFailure.message)}) : T("live.c.loading"));
-  const f = fcFor(DATA[k].live.code);
+  const f = fcFor(fcId(k));
   if(!f) return say(T("live.f.none"));
   const chart = svgFc(f);
   host.innerHTML = chart.svg;
   attachHover(host, chart.model);
   note.hidden = false;
-  note.innerHTML = T("live.f.note");
+  note.innerHTML = DATA[k].site ? T("live.f.note.site", {m:DATA[k].site.mid}) : T("live.f.note");
+}
+
+/* ---------- what the resorts report ---------- */
+
+async function loadReports(){
+  if(reportsBusy || Date.now() - reportsAt < REPORT_TTL) return;
+  reportsBusy = true;
+  reportsAt = Date.now();                    // a failure waits as long as a success
+  try{
+    const res = await fetch(REPORTS_URL, {cache:"no-cache"});
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const body = await res.json();
+    if(!body || typeof body.resorts !== "object") throw new Error("unexpected resort-reports.json");
+    reports = body;
+    reportsFailure = null;
+  }catch(e){
+    reportsFailure = e;
+  }finally{
+    reportsBusy = false;
+  }
+  if(feed) render();
+}
+
+/* What the resort itself says, above the station's history. */
+function reportHtml(r){
+  const d = DATA[r.k], rep = r.rep;
+  const figures = rep && ["depth", "new24", "season", "temp"].some(f => rep[f]);
+  const stamp = x => T("live.d.rep.time", {time:clock(x), date:dateLabel(+x.slice(5, 7), +x.slice(8, 10))});
+  const fmt = (v, unit) => {
+    const pos = POS_ORDER.filter(p => v[p] != null);
+    return pos.length === 1 && pos[0] === "site" ? `<b>${num1(v.site)}</b> ${unit}`
+      : pos.map(p => `${esc(T("live.pos." + p))} <b>${num1(v[p])}</b>`).join(" \u00b7 ") + " " + unit;
+  };
+  let body;
+  if(figures){
+    const line = (label, v, unit) => v ? `<dt>${esc(label)}</dt><dd>${fmt(v, unit)}</dd>` : "";
+    body = "<dl>" + line(T("live.col.depth"), rep.depth, "cm") + line(T("live.col.s24"), rep.new24, "cm")
+      + line(T("live.d.rep.season"), rep.season, "cm") + line(T("live.col.temp"), rep.temp, "\u00b0C")
+      + `<dt>${esc(T("live.d.rep.when"))}</dt><dd>${esc(rep.updated ? stamp(rep.updated) : T("live.rep.notime"))}</dd>`
+      + `<dt>${esc(T("live.d.rep.src"))}</dt><dd>`
+      + (rep.url ? `<a href="${esc(rep.url)}" target="_blank" rel="noopener">${esc(rep.source || rep.url)}</a>` : esc(rep.source || ""))
+      + "</dd>"
+      + (rep.notes ? `<dt>${esc(T("live.d.rep.note"))}</dt><dd><small>${esc(rep.notes)}</small></dd>` : "")
+      + "</dl>";
+  }else{
+    const old = r.stale && (r.stale.updated || r.stale.changed);
+    body = `<p class="nodaily">${old ? T("live.d.stale", {when:esc(stamp(old))}) : esc(T("live.d.norep"))}</p>`;
+  }
+  let gap = "";
+  if(d.base != null && d.top != null && d.station_m != null){
+    const diff = Math.round(d.base - d.station_m);
+    const v = {name:esc(d.station), station:Math.round(d.station_m), base:d.base, top:d.top,
+      dBase:Math.abs(diff), dTop:Math.round(d.top - d.station_m), d:Math.abs(diff)};
+    gap = diff > 50 ? T("live.d.gap", v) : diff < -50 ? T("live.d.gap.above", v) : T("live.d.gap.near", v);
+  }
+  return `<div class="rcard"><h3>${esc(T("live.d.rep"))}</h3>${body}${gap ? `<p class="verdict">${gap}</p>` : ""}</div>`
+    + `<p class="gsrc">${T("live.d.gauge", {name:esc(d.station), m:d.station_m != null ? Math.round(d.station_m) : "?"})}</p>`;
 }
 
 /* ---------- across Japan ---------- */

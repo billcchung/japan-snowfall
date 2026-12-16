@@ -57,7 +57,7 @@ subset; both ignore resorts belonging to another source.
 | `plan.html` | Multi-resort trip planner. Generated — edit `plan-template.html`. |
 | `trends.html` | Season-by-season change per resort. Generated — edit `trends-template.html`. |
 | `map.html` | Every snow-measuring station in Japan, mapped. Generated — edit `map-template.html`. |
-| `live.html` | Current station readings against the same date in recent seasons. Generated — edit `live-template.html`. |
+| `live.html` | Current readings — what each resort reports from its own mountain, beside the nearest JMA station's — against the same date in recent seasons. Generated — edit `live-template.html`. |
 | `*-template.html` | Markup for the five pages. `/*__DATA__*/null`, `/*__GROUPS__*/null`, `/*__SEASON__*/null` and `/*__TOTAL__*/0` are where the data lands; the live page takes `/*__ROSTER__*/null` (`DATA` without the season records) and `/*__NORMALS__*/null` instead. |
 | `site.css`, `site.js` | Shared styling and shared behaviour — picker, date controls, stats, daily cache. Each page defines its own `renderPage()`; the live page uses only the helpers and the hover readout. |
 | `i18n.js` | Language detection, the switcher, `T()` and the helpers that name resorts and months in the current language. Loaded first on every page. |
@@ -69,7 +69,10 @@ subset; both ignore resorts belonging to another source.
 | `data/daily/*.json` | Daily new snow and snow depth, one file per station. Generated, cached. |
 | `data/stations.json` | Season-by-season snowfall for every station in the country that records it, plus the whole network's coordinates. Feeds the map. |
 | `data/live.json` | Each station's code, position and elevation in JMA's live AMeDAS feed, keyed like the daily cache. Written by `live`. |
-| `reference.json` | Resort elevations and claimed annual snowfall. |
+| `reference.json` | Resort elevations, claimed annual snowfall, and each resort's position, which places the live page's forecast. |
+| `resort_reports.py` | Fetches each resort's own snow report and writes `resort-reports.json`. See [Resort reports](#resort-reports). |
+| `resort_sources/*.py` | One small parser per resort, for that resort's own public page. |
+| `.github/workflows/resort-reports.yml` | Runs that fetcher every two hours in daylight and publishes the result to the `data` branch. |
 | `fixtures/niseko_kutchan.csv` | The hand-transcribed Kutchan table. `verify` checks the scrape against it. |
 | `seed_kutchan.py` | Prints that fixture to stdout: `python3 seed_kutchan.py > fixtures/niseko_kutchan.csv`. |
 
@@ -111,9 +114,10 @@ a `<script src="locales/<code>.js">` to each template, add the code to `LANGS` a
 
 `live.html` is the one page the repo's data alone doesn't drive. The browser
 reads JMA's AMeDAS feed directly — the files behind JMA's own AMeDAS map, served
-with `Access-Control-Allow-Origin: *` — so no server and no scheduled job sit in
-the path. Opening the page shows the latest observation, and it asks again every
-minute.
+with `Access-Control-Allow-Origin: *` — so no server sits in the path of the JMA
+figures. Opening the page shows the latest observation, and it asks again every
+minute. What the resorts themselves report arrives separately; see
+[Resort reports](#resort-reports).
 
 - `latest_time.txt` names the newest observation. The page asks rather than
   working it out, because a file that does not exist yet is a 404 that JMA's CDN
@@ -146,14 +150,68 @@ holds each day's deepest reading, so a live reading can sit a little under it.
 
 The forecast is not JMA's. JMA's public forecast files carry weather, chance of
 precipitation and temperature by region, but no snowfall amounts, so the page
-asks Open-Meteo for JMA's own numerical model (`jma_seamless`) at each station's
-position and elevation — one request for every station, kept in the browser for
-an hour, and retried no more than every five minutes after a failure.
+asks Open-Meteo for JMA's own numerical model (`jma_seamless`). It asks at the
+resort's own position and mid-mountain height when `reference.json` has both
+elevations and a position (29 resorts), and otherwise at the station's position
+and elevation — one request for everything, kept in the browser for an hour,
+and retried no more than every five minutes after a failure. The difference is
+large where the mountain stands far above its station: on the 16 December run the
+same model gave about 4 cm over three days at Kiroro's 148 m station and 20–26 cm at 875 m.
 Open-Meteo's free tier is for non-commercial use and asks for attribution
 (CC BY 4.0), which the page footer gives; a site with real traffic would need
 their paid plan or its own copy of the data. Only hours still ahead are summed,
 so what has already fallen today is not counted as forecast, and the model's odd
 small negative amount is clamped to zero.
+
+## Resort reports
+
+The stations are in valley towns, so the live page also shows what each resort
+says about its own mountain. `resort_reports.py` runs one parser from
+`resort_sources/` per resort against that resort's **own** public page — never
+an aggregator — and writes `resort-reports.json`: depth, new snow in 24 hours,
+season total and temperature, each at the positions the page itself labels
+(`top`, `mid`, `base`) or as `site` for a single figure the page does not place,
+with the time the page states, its URL, and a note.
+
+Browsers cannot read those pages (none sends a CORS header), so a workflow runs
+the fetcher every two hours from 06:17 to 20:17 JST and publishes the file to the
+`data` branch, which `raw.githubusercontent.com` serves with
+`Access-Control-Allow-Origin: *`. Nothing goes to `main`, so the site does not
+redeploy, and the branch's history is a record of every report. A resort whose
+page fails keeps its last good entry. `resort-reports.json` in a working tree is
+gitignored. To run it by hand: `python3 resort_reports.py` (or Actions → Resort
+reports → Run workflow).
+
+What the page does with it:
+
+- A resort that reports gets its own figures in the first three columns, with the
+  position and time underneath. One that does not — or whose report is older than
+  30 hours, or, for a page that states no time, whose figures have not changed in
+  72 hours — gets the JMA station's, labelled "station". The station's own columns
+  follow, so the gap between valley and mountain is on the table.
+- A page that lists stations updating at different times is stamped with the oldest
+  of the stations it shows, and a station more than 30 hours behind is left out.
+- Figures outside plausible limits (a depth over 15 m, a temperature under −50 °C)
+  are dropped as typos, and a "24 h" figure that is negative is not a snowfall.
+
+Of the 40 resorts, about thirty publish figures a parser can read. Checked on
+16 December 2026, these publish nothing usable and show the station: Akan,
+Engaru, Kitami, Lotte Arai (its slope guide is behind encrypted, bot-protected
+calls), Nasu (both ski areas have closed), Nukabira, Shimokawa and Tokachidake.
+Three more have a parser that the `DISABLED` table in `resort_reports.py` keeps
+off, each with its reason: Furano (Seibu Prince's site policy could not be read),
+Aomori Spring (its terms prohibit republishing) and Shiga Kogen (no timestamp, and eight
+areas show placeholder zeros). `robots.txt` was read for every source and none
+forbids the page used. The fetcher identifies itself and makes one request per
+page a couple of hours apart; if a resort asks for it to stop, delete its file.
+
+To add a resort, write `resort_sources/<key>.py` (underscores for hyphens)
+exposing `URL`, `NAME` and `fetch(get)`; the docstring of `resort_reports.py` is
+the contract. Every parser here was checked against its live page by a second
+reader, and the pages mislead in ways worth knowing before you write the next:
+a single figure with no stated position, one timestamp over stations that update
+on different days, a "24 h" that is really "since last night", a snowflake icon
+with a number that could be depth or new snow.
 
 ## Adding a country
 
@@ -239,6 +297,19 @@ it sizes them. The page shows the raw figures with that note beside them rather
 than scaling them by a factor that varies this much from station to station; if
 you want a calibrated figure the per-station ratios are the place to start, with
 the caveat that they come from one winter.
+
+**Resort figures are the resort's.** They are entered by hand or read from the
+resort's own gauges, at positions that differ from one resort to the next, and a
+page does not always say what period its "new snow" covers. The page shows what
+the page says, with its position and time, and drops anything old; it does not
+reconcile it with the stations, and it does not vouch for it. Hakkoda's base
+temperature (6 °C against −5 °C at the summit) is as the resort publishes it.
+
+**The mid-mountain forecast has nothing to be tested against.** The 0.45× above
+was measured at valley stations. No gauge measures snowfall at a resort's
+mid-mountain height, so the amounts there are an indication; the resorts'
+reports, kept in the `data` branch's history, will allow a back-test once there
+are enough of them.
 
 **Shiga Kogen** borrows Nozawa Onsen's station, 750 m lower and across the ridge.
 There is no station on the plateau. Treat it as a placeholder or drop it from

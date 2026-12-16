@@ -193,6 +193,13 @@ def build():
             "base": meta.get("base"),
             "top": meta.get("top"),
             "claimed_m": meta.get("claimed_m"),
+            # Where the live page asks the forecast model about this resort:
+            # the ski area itself at mid-mountain height. Absent unless the
+            # position and both elevations are known, and then the page falls
+            # back to the gauge's position.
+            "site": ({"lat": meta["lat"], "lon": meta["lon"],
+                      "mid": round((meta["base"] + meta["top"]) / 2)}
+                     if all(meta.get(f) is not None for f in ("lat", "lon", "base", "top")) else None),
             "note": head.get("note", ""),
             "seasons": [{
                 "s": r["season"],

@@ -15,11 +15,26 @@ page and never stored in this repository. Snow depth, new-snow depth over 1, 6
 and 24 hours, temperature and wind. The page reorders, filters and compares them
 with the history above, which is processing, and says so in its footer.
 
+**Resort reports** — each resort's own public snow report: the page each figure on
+the live page links to from the resort's detail. The figures are the resorts';
+this site fetches them a few times a day (`resort_reports.py`, published to the
+repository's `data` branch), shows them with the time the resort gave and a link
+to the source, and changes nothing but dropping implausible values and reports
+more than a day old. Each resort's `robots.txt` was read and none forbids the page
+used. Where a resort's terms were unreadable or prohibit republishing, its parser
+is switched off (`DISABLED` in `resort_reports.py`). A resort that would rather not
+appear can say so in an issue and its parser will be removed.
+
 **Forecasts** — Open-Meteo.com (https://open-meteo.com/), licensed CC BY 4.0,
 serving the output of JMA's numerical weather model (`jma_seamless`) at each
-station's position. Read by the visitor's browser on the live page and never
-stored in this repository. Open-Meteo's free API is for non-commercial use; a
-busier site would need their paid plan.
+resort's position and mid-mountain height where reference.json has them, and
+otherwise at the JMA station's position. Read by the visitor's browser on the live
+page and never stored in this repository. Open-Meteo's free API is for
+non-commercial use; a busier site would need their paid plan.
+
+**Resort positions** — OpenStreetMap contributors (https://www.openstreetmap.org/copyright,
+ODbL), via Nominatim, once, to place each ski area to about a kilometre for the
+forecast. Checked against Open-Meteo's terrain height at the same point.
 
 **Resort elevations and claimed annual snowfall** — Powderhounds, "Japan ski
 resort statistics comparison". Used in `reference.json` for context only. The
