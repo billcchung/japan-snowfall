@@ -162,7 +162,7 @@
    "name_ja": "小金湯",
    "prec_no": 14
   },
-  "note": "Koganeyu 230m, in the Jozankei valley; resort elevations not yet filled in"
+  "note": "Koganeyu 230m, in the Jozankei valley; Kokusai base 630m, top 1100m"
  },
  "otaru": {
   "name": "Otaru",
@@ -177,7 +177,7 @@
    "name_ja": "小樽",
    "prec_no": 16
   },
-  "note": "小樽 station at 25m; resort elevations not yet filled in"
+  "note": "小樽 station at 25m; Tenguyama base 200m, top 532m"
  },
  "nayoro": {
   "name": "Nayoro Piyashiri",
@@ -192,7 +192,7 @@
    "name_ja": "名寄",
    "prec_no": 12
   },
-  "note": "名寄 station at 89m; resort elevations not yet filled in"
+  "note": "名寄 station at 89m; Piyashiri base 193m, top 673m"
  },
  "shimokawa": {
   "name": "Shimokawa",
@@ -207,7 +207,7 @@
    "name_ja": "下川",
    "prec_no": 12
   },
-  "note": "下川 station at 143m; resort elevations not yet filled in"
+  "note": "下川 station at 143m; town ski area, one rope tow at about 145-190m (terrain height, no source states it)"
  },
  "sounkyo": {
   "name": "Sounkyo Kurodake",
@@ -222,7 +222,7 @@
    "name_ja": "層雲峡",
    "prec_no": 12
   },
-  "note": "層雲峡 station at 540m; on site at the Kurodake ropeway base"
+  "note": "層雲峡 station at 540m; Kurodake lifts run 1300-1520m from the 5th station, above the 670m ropeway base"
  },
  "tokachi-dake": {
   "name": "Tokachidake",
@@ -237,7 +237,7 @@
    "name_ja": "美瑛",
    "prec_no": 12
   },
-  "note": "美瑛 station at 250m; nearest snow-recording station; the resort sits well above"
+  "note": "美瑛 station at 250m; nearest snow-recording station. No lifts at Tokachidake Onsen: ski touring from 凌雲閣 1280m to Sandanyama 1748m"
  },
  "racey": {
   "name": "Mt. Racey",
@@ -252,7 +252,7 @@
    "name_ja": "夕張",
    "prec_no": 15
   },
-  "note": "夕張 station at 293m; resort elevations not yet filled in"
+  "note": "夕張 station at 293m; Mt. Racey base 298m, top 702m (summit gondola shut for 2026/27, lifts top out near 576m)"
  },
  "engaru": {
   "name": "Engaru Rock Valley",
@@ -267,7 +267,7 @@
    "name_ja": "遠軽",
    "prec_no": 17
   },
-  "note": "遠軽 station at 80m; resort elevations not yet filled in"
+  "note": "遠軽 station at 80m; Rock Valley base 135m, top 405m"
  },
  "kitami": {
   "name": "Kitami Onneyu",
@@ -282,7 +282,7 @@
    "name_ja": "北見",
    "prec_no": 17
   },
-  "note": "北見 station at 104m; resort elevations not yet filled in"
+  "note": "北見 station at 104m; Happodai (Rubeshibe) base 230m, top 335m, the ski area nearest Onneyu"
  },
  "akan": {
   "name": "Akan",
@@ -297,7 +297,7 @@
    "name_ja": "阿寒湖畔",
    "prec_no": 19
   },
-  "note": "阿寒湖畔 station at 426m; resort elevations not yet filled in"
+  "note": "阿寒湖畔 station at 426m; Akan Kohan base 486m, top 766m"
  },
  "nukabira": {
   "name": "Nukabira",
@@ -312,7 +312,7 @@
    "name_ja": "ぬかびら源泉郷",
    "prec_no": 20
   },
-  "note": "ぬかびら源泉郷 station at 540m; on site at the resort"
+  "note": "ぬかびら源泉郷 station at 540m; lower lifts only (upper two shut since 2015/16), base 570m, top 862m"
  },
  "hakkoda": {
   "name": "Hakkoda",

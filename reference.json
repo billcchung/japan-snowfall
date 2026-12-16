@@ -1,5 +1,5 @@
 {
- "_source": "Elevations in metres; claimed_m is resort-published annual average snowfall in metres. These are resort claims, not observations. Figures for the original 29 resorts come from Powderhounds, 'Japan ski resort statistics comparison' (japan_resort_statistics.pdf), null where that PDF marks a value unavailable. Resorts added later carry null base/top/claimed_m because no sourced figure has been entered yet — absence here means not looked up, not zero. lat/lon place the live page's resort-level forecast: the ski area's position in OpenStreetMap, good to about a kilometre and checked against terrain height; present only where base and top are both known, otherwise the forecast is read at the JMA gauge.",
+ "_source": "Elevations in metres; claimed_m is resort-published annual average snowfall in metres. These are resort claims, not observations. Figures for the original 29 resorts come from Powderhounds, 'Japan ski resort statistics comparison' (japan_resort_statistics.pdf), null where that PDF marks a value unavailable. Resorts added later carry null claimed_m (not looked up, not zero). Their base/top were added on 16 Dec 2026: from the operator where it states them (Kokusai, Racey, Sounkyo), otherwise from Japanese Wikipedia, Hokkaido ski guides (hokkaidodo.jp, SnowJapan, SURF&SNOW) or the Forestry Agency, each checked against national (GSI) terrain height at the lift ends. Shimokawa's two figures are read from terrain height alone because no source publishes them. Tokachidake has no lifts: its range is the ski-touring terrain from the 凌雲閣 inn to 三段山. Nukabira's is its lower area only, the upper lifts having been shut since 2015/16, and Racey's is the published range although its summit gondola is shut for 2026/27. lat/lon place the live page's resort-level forecast: the ski area's position in OpenStreetMap, good to about a kilometre and checked against terrain height; present only where base and top are both known, otherwise the forecast is read at the JMA gauge.",
  "niseko":          {"areas":"Hirafu / Hanazono / Village / Annupuri","areas_i18n":{"ja":"ヒラフ / 花園 / ビレッジ / アンヌプリ","zh-Hant":"比羅夫 / 花園 / Village / Annupuri"},"base":260,"top":1200,"claimed_m":17,"lat":42.862,"lon":140.6984},
  "niseko-annupuri": {"areas":"Annupuri / Moiwa (west side)","areas_i18n":{"ja":"アンヌプリ / モイワ（西側）","zh-Hant":"Annupuri / Moiwa（西側）"},"base":330,"top":1156,"claimed_m":12,"lat":42.849,"lon":140.6455},
  "rusutsu":         {"areas":"Rusutsu","areas_i18n":{"ja":"ルスツ","zh-Hant":"留壽都"},"base":400,"top":994,"claimed_m":14,"lat":42.7309,"lon":140.9197},
@@ -29,15 +29,15 @@
  "minakami":        {"areas":"Tenjindaira / Houdaigi","areas_i18n":{"ja":"天神平 / 宝台樹","zh-Hant":"天神平 / 寶台樹"},"base":750,"top":1500,"claimed_m":16.5,"lat":36.825,"lon":138.955},
  "nasu":            {"areas":"Mt Jeans / Nasu Onsen","areas_i18n":{"ja":"マウントジーンズ / 那須温泉","zh-Hant":"Mt Jeans / 那須溫泉"},"base":1000,"top":1410,"claimed_m":null,"lat":37.1299,"lon":140.0069},
  "takasu":          {"areas":"Takasu / Dynaland","areas_i18n":{"ja":"高鷲 / ダイナランド","zh-Hant":"高鷲 / Dynaland"},"base":950,"top":1550,"claimed_m":null,"lat":36.0006,"lon":136.8647},
- "kokusai":         {"areas":"Sapporo Kokusai","areas_i18n":{"ja":"サッポロ国際","zh-Hant":"札幌國際"},"base":null,"top":null,"claimed_m":null},
- "otaru":           {"areas":"Tenguyama / Asarigawa Onsen","areas_i18n":{"ja":"天狗山 / 朝里川温泉","zh-Hant":"天狗山 / 朝里川溫泉"},"base":null,"top":null,"claimed_m":null},
- "nayoro":          {"areas":"Nayoro Piyashiri","areas_i18n":{"ja":"名寄ピヤシリ","zh-Hant":"名寄Piyashiri"},"base":null,"top":null,"claimed_m":null},
- "shimokawa":       {"areas":"Shimokawa Miyuki","base":null,"top":null,"claimed_m":null},
- "sounkyo":         {"areas":"Kurodake ropeway, Daisetsuzan","areas_i18n":{"ja":"黒岳ロープウェイ（大雪山）","zh-Hant":"黑岳纜車（大雪山）"},"base":null,"top":null,"claimed_m":null},
- "tokachi-dake":    {"areas":"Tokachidake Onsen / Kamifurano","areas_i18n":{"ja":"十勝岳温泉 / 上富良野","zh-Hant":"十勝岳溫泉 / 上富良野"},"base":null,"top":null,"claimed_m":null},
- "racey":           {"areas":"Mt. Racey, Yubari","areas_i18n":{"ja":"マウントレースイ（夕張）","zh-Hant":"Mt. Racey（夕張）"},"base":null,"top":null,"claimed_m":null},
- "engaru":          {"areas":"Engaru Rock Valley","areas_i18n":{"ja":"えんがるロックバレー","zh-Hant":"Engaru Rock Valley"},"base":null,"top":null,"claimed_m":null},
- "kitami":          {"areas":"Onneyu / Kitami","areas_i18n":{"ja":"温根湯 / 北見","zh-Hant":"溫根湯 / 北見"},"base":null,"top":null,"claimed_m":null},
- "akan":            {"areas":"Akan Kohan","areas_i18n":{"ja":"阿寒湖畔","zh-Hant":"阿寒湖畔"},"base":null,"top":null,"claimed_m":null},
- "nukabira":        {"areas":"Nukabira Gensenkyo","areas_i18n":{"ja":"ぬかびら源泉郷","zh-Hant":"ぬかびら源泉郷"},"base":null,"top":null,"claimed_m":null}
+ "kokusai":         {"areas":"Sapporo Kokusai","areas_i18n":{"ja":"サッポロ国際","zh-Hant":"札幌國際"},"base":630,"top":1100,"claimed_m":null,"lat":43.073,"lon":141.0702},
+ "otaru":           {"areas":"Tenguyama / Asarigawa Onsen","areas_i18n":{"ja":"天狗山 / 朝里川温泉","zh-Hant":"天狗山 / 朝里川溫泉"},"base":200,"top":532,"claimed_m":null,"lat":43.1737,"lon":140.9711},
+ "nayoro":          {"areas":"Nayoro Piyashiri","areas_i18n":{"ja":"名寄ピヤシリ","zh-Hant":"名寄Piyashiri"},"base":193,"top":673,"claimed_m":null,"lat":44.4077,"lon":142.5153},
+ "shimokawa":       {"areas":"Shimokawa Town Ski Area","areas_i18n":{"ja":"下川町スキー場","zh-Hant":"下川町滑雪場"},"base":145,"top":190,"claimed_m":null,"lat":44.2936,"lon":142.6393},
+ "sounkyo":         {"areas":"Kurodake ropeway, Daisetsuzan","areas_i18n":{"ja":"黒岳ロープウェイ（大雪山）","zh-Hant":"黑岳纜車（大雪山）"},"base":1300,"top":1520,"claimed_m":null,"lat":43.7062,"lon":142.9321},
+ "tokachi-dake":    {"areas":"Tokachidake Onsen / Kamifurano","areas_i18n":{"ja":"十勝岳温泉 / 上富良野","zh-Hant":"十勝岳溫泉 / 上富良野"},"base":1280,"top":1748,"claimed_m":null,"lat":43.4136,"lon":142.6428},
+ "racey":           {"areas":"Mt. Racey, Yubari","areas_i18n":{"ja":"マウントレースイ（夕張）","zh-Hant":"Mt. Racey（夕張）"},"base":298,"top":702,"claimed_m":null,"lat":43.0466,"lon":141.9796},
+ "engaru":          {"areas":"Engaru Rock Valley","areas_i18n":{"ja":"えんがるロックバレー","zh-Hant":"Engaru Rock Valley"},"base":135,"top":405,"claimed_m":null,"lat":44.0175,"lon":143.4959},
+ "kitami":          {"areas":"Onneyu / Kitami","areas_i18n":{"ja":"温根湯 / 北見","zh-Hant":"溫根湯 / 北見"},"base":230,"top":335,"claimed_m":null,"lat":43.7677,"lon":143.6104},
+ "akan":            {"areas":"Akan Kohan","areas_i18n":{"ja":"阿寒湖畔","zh-Hant":"阿寒湖畔"},"base":486,"top":766,"claimed_m":null,"lat":43.4206,"lon":144.0817},
+ "nukabira":        {"areas":"Nukabira Gensenkyo","areas_i18n":{"ja":"ぬかびら源泉郷","zh-Hant":"ぬかびら源泉郷"},"base":570,"top":862,"claimed_m":null,"lat":43.3554,"lon":143.1833}
 }

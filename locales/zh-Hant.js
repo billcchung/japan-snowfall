@@ -393,5 +393,21 @@ I18N.add("zh-Hant", {
  "live.d.gap.near": "氣象廳測站（{name}，海拔 {station} 公尺）與雪場山麓（{base} 公尺）高度相近。",
  "live.d.gap.above": "氣象廳測站（{name}，海拔 {station} 公尺）比雪場山麓（{base} 公尺）高 {d} 公尺。",
  "live.d.gauge": "氣象廳測站 · {name}，海拔 {m} 公尺",
- "live.alert.reports": "無法載入雪場公布的數字（{err}），目前只顯示氣象廳測站。"
+ "live.alert.reports": "無法載入雪場公布的數字（{err}），目前只顯示氣象廳測站。",
+ "live.t.h.7": "雪場公布 · 最近 7 天",
+ "live.t.h.30": "雪場公布 · 最近 30 天",
+ "live.t.h.0": "雪場公布 · 本季至今",
+ "live.t.r.7": "7 天",
+ "live.t.r.30": "30 天",
+ "live.t.r.0": "整季",
+ "live.t.aria": "雪場公布內容的時間範圍",
+ "live.t.depth": "積雪深度 · cm",
+ "live.t.new": "雪場公布的 24 小時新降雪 · cm",
+ "live.t.station": "氣象廳測站（每日最深）",
+ "live.t.tip.station": "測站",
+ "live.t.tip.new": "24 小時新雪",
+ "live.t.none": "這段期間還沒有這個雪場的紀錄。紀錄從 2026 年 12 月 16 日開始，雪場每更新一次數字就增加一筆。",
+ "live.t.fail": "無法載入紀錄（{err}）。",
+ "live.t.note": "每當雪場改變數字就記錄一筆，從 {since} 開始（這個畫面共 {n} 筆）。虛線是氣象廳測站每天的最深讀數。更早之前沒有紀錄。",
+ "live.t.aria.chart": "雪場公布的積雪深度變化，與氣象廳測站的讀數並列，以及雪場公布的新降雪"
 });

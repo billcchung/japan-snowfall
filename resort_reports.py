@@ -150,6 +150,10 @@ def run(keys, previous, sleep=1.0, fetcher=get):
             prev = previous.get(key) or {}
             same = bool(prev) and all(got.get(f) == prev.get(f) for f in LIMITS)
             got["changed"] = prev.get("changed", stamp) if same else stamp
+            # When the parser last returned any figure at all. A parser the page
+            # has outgrown returns nothing, which looks like a resort in pre-season
+            # unless something remembers it once had numbers.
+            got["figures_at"] = stamp if any(f in got for f in LIMITS) else prev.get("figures_at")
             resorts[key] = {k: v for k, v in got.items() if v is not None}
         except Exception as e:                       # one bad site must not stop the rest
             errors[key] = f"{type(e).__name__}: {e}"[:200]
@@ -158,6 +162,46 @@ def run(keys, previous, sleep=1.0, fetcher=get):
         time.sleep(sleep)
     return {"schema": 1, "generated": stamp, "resorts": resorts,
             "errors": errors, "disabled": skipped}
+
+
+# A resort that had figures and now returns none for this long is more likely a
+# parser the page has outgrown than a quiet resort; past the second figure it is
+# assumed to be the end of the season and the warnings stop.
+SILENT_FROM, SILENT_UNTIL = dt.timedelta(days=3), dt.timedelta(days=14)
+
+
+def silent(resorts, now):
+    """{key: whole days} for resorts that had figures and have returned none lately."""
+    out = {}
+    for key, r in resorts.items():
+        at = r.get("figures_at")
+        if not at:
+            continue
+        gap = now - dt.datetime.fromisoformat(at)
+        if SILENT_FROM <= gap < SILENT_UNTIL:
+            out[key] = gap.days
+    return out
+
+
+def summary(result, quiet):
+    """A markdown table for the Actions run page: which parsers are working."""
+    rows = ["| Resort | Depth | Page time | State |", "| --- | --- | --- | --- |"]
+    for key in sorted(set(result["resorts"]) | set(result["errors"])):
+        r = result["resorts"].get(key, {})
+        d = r.get("depth")
+        depth = " / ".join(f"{d[p]:g}" for p in ("base", "mid", "site", "top") if p in d) if d else "-"
+        if key in result["errors"]:
+            state = "failed: " + result["errors"][key].replace("|", "/")
+        elif key in quiet:
+            state = f"silent {quiet[key]} d"
+        elif any(f in r for f in LIMITS):
+            state = "ok"
+        else:
+            state = "no figures"
+        rows.append(f"| {key} | {depth} | {(r.get('updated') or '')[5:16].replace('T', ' ') or '-'} | {state} |")
+    for key, why in sorted(result["disabled"].items()):
+        rows.append(f"| {key} | - | - | disabled: {why.replace('|', '/')} |")
+    return "### Resort reports\n\n" + "\n".join(rows) + "\n"
 
 
 def main(argv=None):
@@ -187,8 +231,15 @@ def main(argv=None):
     for k, msg in result["errors"].items():
         # GitHub turns this into a warning on the run without failing it.
         print(f"::warning title=resort report failed::{k}: {msg}")
+    quiet = silent(result["resorts"], dt.datetime.fromisoformat(result["generated"]))
+    for k, days in quiet.items():
+        print(f"::warning title=resort silent::{k}: no figures for {days} days; "
+              f"its page may have changed, or the season has ended")
     for k, why in result["disabled"].items():
         print(f"  disabled {k}: {why}")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(summary(result, quiet))
     # Fail only when nothing at all came back: that is the network or a bad
     # deploy, not one resort's page changing.
     if args.keys == [] and n == 0:

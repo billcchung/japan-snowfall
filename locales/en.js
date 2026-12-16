@@ -393,5 +393,21 @@ I18N.add("en", {
  "live.d.gap.near": "The JMA station ({name}, {station} m) sits at about the height of the resort's base ({base} m).",
  "live.d.gap.above": "The JMA station ({name}, {station} m) sits {d} m above the resort's base ({base} m).",
  "live.d.gauge": "JMA station · {name}, {m} m",
- "live.alert.reports": "Couldn't load the resort reports ({err}). Showing the JMA stations only."
+ "live.alert.reports": "Couldn't load the resort reports ({err}). Showing the JMA stations only.",
+ "live.t.h.7": "Resort reports · last 7 days",
+ "live.t.h.30": "Resort reports · last 30 days",
+ "live.t.h.0": "Resort reports · season so far",
+ "live.t.r.7": "7 d",
+ "live.t.r.30": "30 d",
+ "live.t.r.0": "Season",
+ "live.t.aria": "Time range for the resort's reports",
+ "live.t.depth": "Snow depth · cm",
+ "live.t.new": "New snow in 24 h, as reported · cm",
+ "live.t.station": "JMA station, deepest of each day",
+ "live.t.tip.station": "Station",
+ "live.t.tip.new": "New 24 h",
+ "live.t.none": "Nothing has been recorded for this resort in this period yet. Records began on 16 December 2026 and grow each time the resort updates its figures.",
+ "live.t.fail": "Couldn't load the record ({err}).",
+ "live.t.note": "Kept each time the resort changed its figures, from {since}; {n} reports in this view. The dashed line is the JMA station's deepest reading of each day. Nothing earlier was recorded.",
+ "live.t.aria.chart": "Snow depth the resort reported over time beside the JMA station's, and the new snow it reported"
 });

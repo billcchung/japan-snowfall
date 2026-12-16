@@ -148,6 +148,13 @@ table.cmp td.stn,table.cmp td.big.stn{color:var(--mute)}
 .rcard .verdict{margin-top:12px}
 .gsrc{font-family:var(--mono);font-size:10px;letter-spacing:.13em;text-transform:uppercase;
   color:var(--s3);margin:0 0 12px;padding-top:16px;border-top:1px solid var(--edge)}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 6px;font-family:var(--mono);font-size:10px;
+  letter-spacing:.06em;color:var(--dim)}
+.lgd i{display:inline-block;width:16px;height:0;border-top:2px solid;margin-right:7px;vertical-align:middle}
+.lgd i.dash{border-top-style:dashed}
+.lgd i.bar{height:8px;border:0;width:8px;opacity:.85}
+.chart .tdot{stroke:var(--void);stroke-width:1}
+.chart .ln.stn{stroke:var(--mute);stroke-width:1.4;stroke-dasharray:4 3}
 .chart .fbar{fill:var(--s3)}
 .chart .fband{fill:var(--s2);opacity:.25}
 .chart .ln.fmax{stroke:var(--down);stroke-width:1.6}
@@ -653,6 +660,7 @@ function fillDetail(k){
   paintSeason(k);
   paintFc(k);
   paintHistory(k);
+  paintTrend(k);
 }
 
 /* Typical depth through the season, with today's reading placed on it. */
@@ -833,7 +841,7 @@ async function paintHistory(k){
   const say = msg => { const h = el("chist"); if(h) h.innerHTML = `<p class="nodaily">${msg}</p>`; };
   const head = el("hhist");
   if(head) head.textContent = T("live.d.span." + days);
-  document.querySelectorAll(".range button").forEach(b =>
+  document.querySelectorAll(".range button[data-span]").forEach(b =>
     b.setAttribute("aria-pressed", String(+b.dataset.span === days)));
   say(T("live.c.loading"));
   try{
@@ -848,6 +856,205 @@ async function paintHistory(k){
   }catch(e){
     if(expanded === k && span === days) say(T("live.c.fail", {err:esc(e.message)}));
   }
+}
+
+/* ---------- what a resort reported, over time ---------- */
+
+/* resort_history.py keeps one file per month on the data branch: a resort's
+   figures each time they changed, and its station's deepest reading of each day.
+   A finished month never changes, so it is fetched once; the current one is asked
+   for again as often as the reports are. */
+const HISTORY_URL = "https://raw.githubusercontent.com/billcchung/japan-snowfall/data/history/";
+const TREND_RANGES = [7, 30, 0];            // days; 0 is the season so far
+const TREND_COLOUR = {top:css("--ice"), mid:css("--s3"), site:css("--up"), base:css("--up"), station:css("--mute")};
+let trendSpan = 30;
+const monthFiles = {};                       // "2026-12" -> {at, promise}
+
+/* The JST months a window touches, as "YYYY-MM". */
+function monthsBetween(a, b){
+  const out = [], last = jst(b).slice(0, 7);
+  let y = +jst(a).slice(0, 4), m = +jst(a).slice(5, 7);
+  for(;;){
+    const ym = y + "-" + String(m).padStart(2, "0");
+    out.push(ym);
+    if(ym >= last) return out;
+    if(++m > 12){ m = 1; y++; }
+  }
+}
+
+function loadMonth(ym){
+  const current = jst(Date.now()).slice(0, 7) === ym, hit = monthFiles[ym];
+  if(hit && (!current || Date.now() - hit.at < REPORT_TTL)) return hit.promise;
+  const promise = fetch(HISTORY_URL + ym + ".json", {cache: current ? "no-cache" : "default"}).then(r => {
+    if(r.status === 404) return null;        // nothing was recorded that month
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  });
+  monthFiles[ym] = {at:Date.now(), promise};
+  promise.catch(() => { delete monthFiles[ym]; });
+  return promise;
+}
+
+function trendStart(span, end){
+  if(span) return end - span * 864e5;
+  const j = jst(end);
+  return Date.parse((+j.slice(5, 7) >= 10 ? j.slice(0, 4) : String(+j.slice(0, 4) - 1)) + "-10-01T00:00:00+09:00");
+}
+
+/* One resort's records and its station's daily maxima in [start, end]. The record
+   in force when the window opens is carried in, so a line starts at what was true. */
+function trendSeries(k, months, start, end){
+  const code = DATA[k].live.code, rec = [], stn = [];
+  months.forEach(m => {
+    if(!m) return;
+    ((m.resorts && m.resorts[k]) || []).forEach(r => { const ms = Date.parse(r.t); if(ms <= end) rec.push({ms, r}); });
+    Object.keys(m.stations || {}).forEach(date => {
+      const v = m.stations[date][code], ms = Date.parse(date + "T12:00:00+09:00");
+      if(v != null && ms >= start - 12 * 3600e3 && ms <= end) stn.push({ms, v});
+    });
+  });
+  rec.sort((a, b) => a.ms - b.ms);
+  stn.sort((a, b) => a.ms - b.ms);
+  const i = rec.findIndex(q => q.ms >= start);
+  return {inside:i < 0 ? [] : rec.slice(i), carry:(i < 0 ? rec[rec.length - 1] : rec[i - 1]) || null, stn};
+}
+
+function svgTrend(s, lo, hi, live){
+  const W = 760, H = 264, P = {l:50, r:16};
+  const iw = W - P.l - P.r, days = (hi - lo) / 864e5;
+  const X = ms => P.l + (ms - lo) / (hi - lo) * iw;
+  const A = {top:26, h:118}, B = {top:184, h:44};
+  [A, B].forEach(p => p.bot = p.top + p.h);
+  const f = v => v.toFixed(1);
+  const all = (s.carry ? [s.carry] : []).concat(s.inside);
+  const POS = ["top", "mid", "site", "base"].filter(p => all.some(q => q.r.depth && q.r.depth[p] != null));
+  const dayFmt = new Intl.DateTimeFormat(I18N.lang, {month:"short", day:"numeric", timeZone:"UTC"});
+  const monFmt = new Intl.DateTimeFormat(I18N.lang, {month:"short", timeZone:"UTC"});
+  const utc = j => Date.UTC(+j.slice(0, 4), +j.slice(5, 7) - 1, +j.slice(8, 10));
+  let g = "";
+
+  // marks at JST midnight: each day, each week, or each month as the span grows
+  const ticks = [];
+  if(days > 40) monthsBetween(lo, hi).forEach(ym => {
+    const t = Date.parse(ym + "-01T00:00:00+09:00");
+    if(t >= lo && t <= hi) ticks.push(t);
+  });
+  else{
+    const step = (days <= 8 ? 1 : 7) * 864e5, off = 9 * 3600e3;
+    for(let t = Math.ceil((lo + off) / step) * step - off; t <= hi; t += step) ticks.push(t);
+  }
+  const frame = (p, title, top) => {
+    g += `<text class="axis ptitle" x="${P.l}" y="${p.top - 9}">${esc(title)}</text>`;
+    ticks.forEach(t => { g += `<line class="grid" x1="${f(X(t))}" y1="${p.top}" x2="${f(X(t))}" y2="${p.bot}"/>`; });
+    [0, top].forEach(v => {
+      const y = p.bot - v / top * p.h;
+      g += `<line class="grid" x1="${P.l}" y1="${f(y)}" x2="${P.l + iw}" y2="${f(y)}"/>`
+         + `<text class="axis" x="${P.l - 6}" y="${f(y + 3)}" text-anchor="end">${v}</text>`;
+    });
+  };
+  ticks.forEach(t => {
+    const j = jst(t), label = (days > 40 ? monFmt : dayFmt).format(utc(j));
+    g += `<text class="axis" x="${f(X(t))}" y="${H - 8}" text-anchor="middle">${esc(label)}</text>`;
+  });
+
+  // depth: the resort's own figures as steps (a figure holds until the next report),
+  // the station's deepest reading of each day beside them
+  const dvals = all.flatMap(q => POS.map(p => q.r.depth && q.r.depth[p]).filter(v => v != null)).concat(s.stn.map(q => q.v));
+  const dmax = Math.max(1, Math.ceil(Math.max(0, ...dvals)));
+  const Yd = v => A.bot - v / dmax * A.h;
+  frame(A, T("live.t.depth"), dmax);
+  // A figure holds until the next report. A resort that is still reporting holds to
+  // now; one that has stopped holds for a day and a bit, so a dead feed does not
+  // draw a confident line across the weeks it was silent.
+  const lastMs = all.length ? all[all.length - 1].ms : lo;
+  const holdTo = live ? hi : Math.min(hi, lastMs + 30 * 3600e3);
+  POS.forEach(p => {
+    const rows = all.filter(q => q.r.depth && q.r.depth[p] != null);
+    let d = "";
+    rows.forEach((q, i) => {
+      const x = f(X(Math.max(q.ms, lo))), y = f(Yd(q.r.depth[p]));
+      d += i ? `H${x}V${y}` : `M${x},${y}`;
+    });
+    d += `H${f(X(Math.max(holdTo, rows[rows.length - 1].ms, lo)))}`;
+    g += `<path class="ln" stroke="${TREND_COLOUR[p]}" d="${d}"/>`;
+    rows.forEach(q => { if(q.ms >= lo) g += `<circle class="tdot" cx="${f(X(q.ms))}" cy="${f(Yd(q.r.depth[p]))}" r="2.4" fill="${TREND_COLOUR[p]}"/>`; });
+  });
+  const st = s.stn.filter(q => q.ms >= lo);
+  if(st.length > 1)
+    g += `<path class="ln stn" d="${st.map((q, i) => (i ? "L" : "M") + f(X(q.ms)) + "," + f(Yd(q.v))).join("")}"/>`;
+  st.forEach(q => { g += `<circle class="tdot" cx="${f(X(q.ms))}" cy="${f(Yd(q.v))}" r="2" fill="${TREND_COLOUR.station}"/>`; });
+
+  // new snow in 24 h, as the resort reported it at each report
+  const news = s.inside.map(q => ({ms:q.ms, v:Math.max(0, ...Object.values(q.r.new24 || {}))})).filter(q => q.v > 0);
+  const bmax = Math.max(1, Math.ceil(Math.max(0, ...news.map(q => q.v))));
+  const Yb = v => B.bot - v / bmax * B.h;
+  frame(B, T("live.t.new"), bmax);
+  const bw = Math.max(2, Math.min(9, iw / Math.max(days, 1) * 0.35));
+  news.forEach(q => { g += `<rect class="bar" x="${f(X(q.ms) - bw / 2)}" y="${f(Yb(q.v))}" width="${f(bw)}" height="${f(B.bot - Yb(q.v))}"/>`; });
+
+  g += `<line class="guide" x1="0" y1="${A.top}" x2="0" y2="${B.bot}" opacity="0"/>`;
+  [0, 1, 2, 3].forEach(() => { g += `<circle class="hit" r="3.5" opacity="0"/>`; });
+
+  const full = new Intl.DateTimeFormat(I18N.lang, {weekday:"short", month:"short", day:"numeric", timeZone:"UTC"});
+  const model = {W, at(xv){
+    const ms = lo + (xv - P.l) / iw * (hi - lo);
+    const times = s.inside.map(q => q.ms).concat(st.map(q => q.ms)).filter(t => t >= lo);
+    if(!times.length) return null;
+    const t = times.reduce((b, c) => Math.abs(c - ms) < Math.abs(b - ms) ? c : b);
+    const rows = [];
+    POS.forEach(p => {
+      const q = [...all].reverse().find(r => r.ms <= t && r.r.depth && r.r.depth[p] != null);
+      if(q) rows.push({name:T("live.pos." + p), colour:TREND_COLOUR[p], y:Yd(q.r.depth[p]), value:q.r.depth[p] + " cm"});
+    });
+    const sd = st.reduce((b, c) => !b || Math.abs(c.ms - t) < Math.abs(b.ms - t) ? c : b, null);
+    if(sd && Math.abs(sd.ms - t) <= 12 * 3600e3)
+      rows.push({name:T("live.t.tip.station"), colour:TREND_COLOUR.station, y:Yd(sd.v), value:sd.v + " cm"});
+    const nw = news.find(q => q.ms === t);
+    if(nw) rows.push({name:T("live.t.tip.new"), colour:COLOUR.snow, y:Yb(nw.v), value:nw.v + " cm"});
+    if(!rows.length) return null;
+    const j = jst(t), atNoon = j.slice(11, 13) === "12" && j.slice(14, 16) === "00" && !s.inside.some(q => q.ms === t);
+    return {x:X(t), rows, label: atNoon ? full.format(utc(j)) : T("live.tip.day", {date:full.format(utc(j)), time:j.slice(11, 16)})};
+  }};
+  const legend = POS.map(p => `<span><i style="border-color:${TREND_COLOUR[p]}"></i>${esc(T("live.pos." + p))}</span>`).join("")
+    + (st.length ? `<span><i class="dash" style="border-color:${TREND_COLOUR.station}"></i>${esc(T("live.t.station"))}</span>` : "");
+  return {model, legend, svg:`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T("live.t.aria.chart"))}">${g}</svg>`};
+}
+
+async function paintTrend(k){
+  const host = el("ctrend"), note = el("vtrend");
+  if(!host) return;
+  const span0 = trendSpan, end = Date.now(), start = trendStart(span0, end);
+  const say = msg => { host.innerHTML = `<p class="nodaily">${msg}</p>`; note.hidden = true; };
+  const head = el("htrend");
+  if(head) head.textContent = T("live.t.h." + span0);
+  document.querySelectorAll(".range button[data-tspan]").forEach(b =>
+    b.setAttribute("aria-pressed", String(+b.dataset.tspan === span0)));
+  say(T("live.c.loading"));
+  try{
+    const months = await Promise.all(monthsBetween(start, end).map(loadMonth));
+    // A slower earlier request must not paint over a newer choice.
+    if(!el("ctrend") || expanded !== k || trendSpan !== span0) return;
+    const s = trendSeries(k, months, start, end);
+    if(!s.inside.length && !s.stn.length) return say(esc(T("live.t.none")));
+    const firsts = [s.inside.length && s.inside[0].ms, s.stn.length && s.stn[0].ms - 12 * 3600e3].filter(Boolean);
+    const lo = Math.max(start, Math.min(...firsts)), hi = Math.max(end, lo + 6 * 3600e3);
+    const chart = svgTrend(s, lo, hi, !!reportFor(k).rep);
+    host.innerHTML = `<div class="lgd">${chart.legend}</div>` + chart.svg;
+    attachHover(host, chart.model);
+    const j = jst(lo);
+    note.hidden = false;
+    note.innerHTML = esc(T("live.t.note", {since:dateLabel(+j.slice(5, 7), +j.slice(8, 10)), n:s.inside.length}));
+  }catch(e){
+    if(expanded === k && trendSpan === span0) say(T("live.t.fail", {err:esc(e.message)}));
+  }
+}
+
+function trendHtml(r){
+  if(!(reports && reports.resorts && reports.resorts[r.k])) return "";
+  return `<div class="hhead"><h3 id="htrend">${esc(T("live.t.h." + trendSpan))}</h3>`
+    + `<div class="range" role="group" aria-label="${esc(T("live.t.aria"))}">`
+    + TREND_RANGES.map(n => `<button type="button" data-tspan="${n}" aria-pressed="${n === trendSpan}">${esc(T("live.t.r." + n))}</button>`).join("")
+    + `</div></div><div class="chart" id="ctrend"></div><p class="verdict" id="vtrend"></p>`;
 }
 
 /* ---------- forecast ---------- */
@@ -1068,6 +1275,7 @@ function reportHtml(r){
     gap = diff > 50 ? T("live.d.gap", v) : diff < -50 ? T("live.d.gap.above", v) : T("live.d.gap.near", v);
   }
   return `<div class="rcard"><h3>${esc(T("live.d.rep"))}</h3>${body}${gap ? `<p class="verdict">${gap}</p>` : ""}</div>`
+    + trendHtml(r)
     + `<p class="gsrc">${T("live.d.gauge", {name:esc(d.station), m:d.station_m != null ? Math.round(d.station_m) : "?"})}</p>`;
 }
 
@@ -1137,6 +1345,12 @@ el("tbody").onclick = e => {
   if(pick){                       // the range buttons live inside the open detail row
     span = +pick.dataset.span;
     paintHistory(expanded);       // only the history chart changes; nothing else needs a repaint
+    return;
+  }
+  const tpick = e.target.closest("[data-tspan]");
+  if(tpick){
+    trendSpan = +tpick.dataset.tspan;
+    paintTrend(expanded);
     return;
   }
   const tr = e.target.closest("tr[data-k]");

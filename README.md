@@ -70,9 +70,10 @@ subset; both ignore resorts belonging to another source.
 | `data/stations.json` | Season-by-season snowfall for every station in the country that records it, plus the whole network's coordinates. Feeds the map. |
 | `data/live.json` | Each station's code, position and elevation in JMA's live AMeDAS feed, keyed like the daily cache. Written by `live`. |
 | `reference.json` | Resort elevations, claimed annual snowfall, and each resort's position, which places the live page's forecast. |
-| `resort_reports.py` | Fetches each resort's own snow report and writes `resort-reports.json`. See [Resort reports](#resort-reports). |
+| `resort_reports.py` | Fetches each resort's own snow report, writes `resort-reports.json`, and flags parsers that have gone quiet. See [Resort reports](#resort-reports). |
+| `resort_history.py` | Appends those reports, and each station's deepest reading of the day, to a monthly record. See [The record](#the-record). |
 | `resort_sources/*.py` | One small parser per resort, for that resort's own public page. |
-| `.github/workflows/resort-reports.yml` | Runs that fetcher every two hours in daylight and publishes the result to the `data` branch. |
+| `.github/workflows/resort-reports.yml`, `.github/scripts/publish-data.sh` | Run the two above every two hours in daylight and publish the results to the `data` branch. |
 | `fixtures/niseko_kutchan.csv` | The hand-transcribed Kutchan table. `verify` checks the scrape against it. |
 | `seed_kutchan.py` | Prints that fixture to stdout: `python3 seed_kutchan.py > fixtures/niseko_kutchan.csv`. |
 
@@ -152,7 +153,7 @@ The forecast is not JMA's. JMA's public forecast files carry weather, chance of
 precipitation and temperature by region, but no snowfall amounts, so the page
 asks Open-Meteo for JMA's own numerical model (`jma_seamless`). It asks at the
 resort's own position and mid-mountain height when `reference.json` has both
-elevations and a position (29 resorts), and otherwise at the station's position
+elevations and a position (all 40 resorts now), and otherwise at the station's position
 and elevation — one request for everything, kept in the browser for an hour,
 and retried no more than every five minutes after a failure. The difference is
 large where the mountain stands far above its station: on the 16 December run the
@@ -174,13 +175,13 @@ season total and temperature, each at the positions the page itself labels
 with the time the page states, its URL, and a note.
 
 Browsers cannot read those pages (none sends a CORS header), so a workflow runs
-the fetcher every two hours from 06:17 to 20:17 JST and publishes the file to the
+the fetcher every two hours from 06:17 to 20:17 JST and publishes the files to the
 `data` branch, which `raw.githubusercontent.com` serves with
 `Access-Control-Allow-Origin: *`. Nothing goes to `main`, so the site does not
-redeploy, and the branch's history is a record of every report. A resort whose
+redeploy, and the branch's history is also a record of every run. A resort whose
 page fails keeps its last good entry. `resort-reports.json` in a working tree is
 gitignored. To run it by hand: `python3 resort_reports.py` (or Actions → Resort
-reports → Run workflow).
+reports → Run workflow, which `gh workflow run resort-reports.yml` also does).
 
 What the page does with it:
 
@@ -212,6 +213,30 @@ reader, and the pages mislead in ways worth knowing before you write the next:
 a single figure with no stated position, one timestamp over stations that update
 on different days, a "24 h" that is really "since last night", a snowflake icon
 with a number that could be depth or new snow.
+
+### The record
+
+`resort_history.py` keeps what the reports said, so the live page can draw a
+trend. It writes one file per month, `history/YYYY-MM.json`, on the same branch:
+
+- **`resorts`**: for each resort, a record each time its figures *change*, stamped
+  with the time the page gives (else the run that first saw the figures) and never
+  earlier than the record before it. An unchanged figure adds nothing, so a flat
+  stretch on the chart is a figure that held, and a season is well under a megabyte.
+- **`stations`**: each JMA station's deepest reading of each JST day, from the
+  hourly map files, so the valley gauge can be drawn beside the mountain.
+
+The page reads the current and earlier months when a resort is opened (7 days, 30
+days or the season so far), draws each position's figure as a step that holds until
+the next report, and ends the line a day after the last report if the resort has
+gone quiet rather than drawing it across the silence.
+
+The same run keeps the pipeline honest. Each resort's entry carries `figures_at`,
+the last run in which its parser returned any figure at all. A parser that once had
+numbers and returns none for three to fourteen days raises a warning on the
+Actions run — a page that has changed shape looks, from outside, just like a resort
+in pre-season — and the run's summary page lists every resort's state. After two
+weeks the warnings stop, on the assumption that the season has ended.
 
 ## Adding a country
 
@@ -304,6 +329,21 @@ page does not always say what period its "new snow" covers. The page shows what
 the page says, with its position and time, and drops anything old; it does not
 reconcile it with the stations, and it does not vouch for it. Hakkoda's base
 temperature (6 °C against −5 °C at the summit) is as the resort publishes it.
+
+**The record is young and coarse.** It began on 16 December 2026 and nothing
+earlier can be recovered. A resort is recorded only when its figures change, so
+how long a value held is visible but how often the page was checked is not. The
+station line is the deepest reading the runs saw — every two hours in daylight — so
+a peak in the night can be missed.
+
+**Some elevations are weaker than others.** The first 29 resorts' come from one
+published comparison. The other eleven were found on 16 December 2026: operators'
+own figures for Kokusai, Racey and Sounkyo, otherwise Wikipedia, ski-guide sites or
+the Forestry Agency, each checked against national terrain height at the lift ends.
+Shimokawa's two numbers are terrain height alone, as no one publishes them, and it
+is a rope tow on a small hill. Tokachidake has no lifts, so its range is the
+ski-touring terrain above the onsen. Nukabira's is its lower area only, and Racey's
+is its published range while the summit gondola is shut this season.
 
 **The mid-mountain forecast has nothing to be tested against.** The 0.45× above
 was measured at valley stations. No gauge measures snowfall at a resort's

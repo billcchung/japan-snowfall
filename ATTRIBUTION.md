@@ -40,8 +40,22 @@ forecast. Checked against Open-Meteo's terrain height at the same point.
 resort statistics comparison". Used in `reference.json` for context only. The
 claimed figures are resort marketing numbers and are not observations; they are
 shown on the site precisely so the gap against the station record is visible.
-Resorts added after that source was compiled carry null elevations rather than
-figures from an unnamed source — null there means not looked up, not zero.
+Resorts added after that source was compiled had null elevations until 16
+December 2026; see the next entry. Their claimed snowfall is still null — null
+there means not looked up, not zero.
+
+**Elevations of eleven resorts added later** (Sapporo Kokusai, Otaru Tenguyama,
+Mt. Racey, Nayoro Piyashiri, Shimokawa, Sounkyo Kurodake, Tokachidake, Engaru
+Rock Valley, Kitami/Happodai, Akan Kohan, Nukabira) — the operators' own pages
+where they state a figure (Sapporo Kokusai's course map, Yubari Resort, Rinyu
+Kanko), otherwise Japanese Wikipedia (CC BY-SA; only the elevation facts were
+taken), the Forestry Agency, and the ski-guide sites hokkaidodo.jp, SnowJapan and
+SURF&SNOW. Each was checked against the Geospatial Information Authority of
+Japan's terrain height at the lift ends; no text or images were copied. The
+exceptions are listed in `reference.json`'s `_source`: Shimokawa's two figures
+are terrain height alone, Tokachidake's is ski-touring terrain, Nukabira's is its
+lower area, and Racey's is the published range though its summit gondola is shut
+this season.
 
 **Validation reference** — Ski Asia's Niseko snowfall page
 (https://skiasia.com/snowfall/niseko/) was used to check that this project reads
