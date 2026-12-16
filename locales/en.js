@@ -408,6 +408,6 @@ I18N.add("en", {
  "live.t.tip.new": "New 24 h",
  "live.t.none": "Nothing has been recorded for this resort in this period yet. Records began on 16 December 2026 and grow each time the resort updates its figures.",
  "live.t.fail": "Couldn't load the record ({err}).",
- "live.t.note": "Kept each time the resort changed its figures, from {since}; {n} reports in this view. The dashed line is the JMA station's deepest reading of each day. Nothing earlier was recorded.",
+ "live.t.note": "Kept each time the resort changed its figures, from {since} (reports in this view: {n}). The dashed line is the JMA station's deepest reading of each day. Nothing earlier was recorded.",
  "live.t.aria.chart": "Snow depth the resort reported over time beside the JMA station's, and the new snow it reported"
 });
